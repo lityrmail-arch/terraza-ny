@@ -104,9 +104,9 @@ function installPano(tex) {
   scene.add(panoMesh); $('moodNoche').textContent='Terraza · Noche 360°';
   setMood(currentMood,true);
 }
-new THREE.TextureLoader().load('terraza-360.jpg',installPano,undefined,()=>{
+new THREE.TextureLoader().load('terraza-360-v22.jpg',installPano,undefined,()=>{
   console.error('No se pudo cargar la terraza panorámica');
-  setEstado('Falta terraza-360.jpg. Comprueba que has subido todos los archivos.',true);
+  setEstado('Falta terraza-360-v22.jpg. Comprueba que has subido todos los archivos.',true);
 });
 // Iluminación ambiental de los materiales metálicos desde un reflejo ligero de la ciudad.
 new THREE.TextureLoader().load('entorno-reflejos.jpg',tex=>{
@@ -636,16 +636,16 @@ let touchedRec=[false,false];
 function trackHands(pose){ownFingers.forEach((m,i)=>{drawFingers(m,pose.fingers[i]);const h=hands[i],a=h.joints['thumb-tip'],b=h.joints['index-finger-tip'];if(!pose.fingers[i]||!a?.visible||!b?.visible){pinched[i]=false;return;}const pinch=a.position.distanceTo(b.position)<.025;if(pinch&&!pinched[i]){const pos=b.getWorldPosition(new THREE.Vector3());if(pos.distanceTo(recHit.getWorldPosition(new THREE.Vector3()))<.28&&performance.now()-lastAction>350){lastAction=performance.now();toggleRec();}}pinched[i]=pinch;});}
 const ray = new THREE.Raycaster();
 // Panel anclado al asiento, no a la cabeza; se excluye de la cámara de producción.
-const menu=new THREE.Group();rig.add(menu);menu.position.set(.37,1.38,-.8);menu.rotation.y=-.16;menu.visible=false;
+const menu=new THREE.Group();rig.add(menu);menu.position.set(.68,1.24,-.36);menu.rotation.y=-0.72;menu.visible=false;
 const menuCanvas=document.createElement('canvas');menuCanvas.width=768;menuCanvas.height=768;
 const menuTex=new THREE.CanvasTexture(menuCanvas);menuTex.colorSpace=THREE.SRGBColorSpace;
 const menuFace=new THREE.Mesh(new THREE.PlaneGeometry(.66,.66),new THREE.MeshBasicMaterial({map:menuTex,transparent:true,depthTest:false}));menuFace.renderOrder=20;menu.add(menuFace);
 let menuNotice='',menuStamp='';
 const menuRows=[['record',180],['video',282],['close',384],['exit',486]];
-function refreshMenu(){const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);g.fillStyle='#171c23';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();g.strokeStyle='#9b8060';g.lineWidth=2;g.stroke();g.fillStyle='#e9c28b';g.font='bold 24px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',48,52);g.fillStyle='#f6f3ed';g.font='bold 44px sans-serif';g.fillText('Terraza NY',48,105);g.font='26px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';g.fillText(rec.on?'● Audio grabando':videoRec?'● Vídeo grabando':'Sin grabación',48,147);const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo','Volver a la terraza','Salir de VR'];menuRows.forEach(([key,y],i)=>{g.fillStyle=i===0?(rec.on?'#842d3a':'#493b2c'):'#292f38';g.beginPath();g.roundRect(40,y,688,82,16);g.fill();g.fillStyle='#f6f3ed';g.font='bold 32px sans-serif';g.fillText(labels[i],68,y+51);});g.fillStyle='#e9c28b';g.font='25px sans-serif';g.fillText(menuNotice||'Gatillo o pinza para seleccionar',40,640,688);g.fillStyle='#b6bec8';g.font='23px sans-serif';g.fillText('Salir de VR no cierra la sala.',40,690);menuTex.needsUpdate=true;}
+function refreshMenu(){const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);g.fillStyle='#171c23';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();g.strokeStyle='#9b8060';g.lineWidth=2;g.stroke();g.fillStyle='#e9c28b';g.font='bold 24px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',48,52);g.fillStyle='#f6f3ed';g.font='bold 44px sans-serif';g.fillText('Terraza NY',48,105);g.font='26px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';g.fillText(rec.on?'● Audio grabando':videoRec?'● Vídeo grabando':'Sin grabación',48,147);const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo','Volver a la terraza','Salir de VR'];menuRows.forEach(([key,y],i)=>{g.fillStyle=i===0?(rec.on?'#842d3a':'#493b2c'):'#292f38';g.beginPath();g.roundRect(40,y,688,82,16);g.fill();g.fillStyle='#f6f3ed';g.font='bold 32px sans-serif';g.fillText(labels[i],68,y+51);});g.fillStyle='#e9c28b';g.font='25px sans-serif';g.fillText(menuNotice||'Menú a la derecha · gatillo o pinza para seleccionar',40,640,688);g.fillStyle='#b6bec8';g.font='23px sans-serif';g.fillText('Salir de VR no cierra la sala.',40,690);menuTex.needsUpdate=true;}
 const menuButtonCanvas=document.createElement('canvas');menuButtonCanvas.width=512;menuButtonCanvas.height=128;{const g=menuButtonCanvas.getContext('2d');g.fillStyle='#14263b';g.beginPath();g.roundRect(3,3,506,122,28);g.fill();g.fillStyle='#ffe1b5';g.font='bold 48px sans-serif';g.textAlign='center';g.fillText('☰  MENÚ',256,82);}
 const menuButtonTex=new THREE.CanvasTexture(menuButtonCanvas);menuButtonTex.colorSpace=THREE.SRGBColorSpace;
-const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));rig.add(menuButton);menuButton.position.set(.37,1.08,-.66);menuButton.visible=false;
+const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));rig.add(menuButton);menuButton.position.set(.66,1.02,-.34);menuButton.rotation.y=-0.86;menuButton.visible=false;
 function toggleMenu(){menu.visible=!menu.visible;menuNotice='';refreshMenu();}
 function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
 let lastAction=0;

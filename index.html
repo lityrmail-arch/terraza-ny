@@ -21,7 +21,7 @@
 <body>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar controles</button>
 <div id="panel">
-  <div class="eyebrow">PODCAST VR · 2.1</div><h1 id="appTitle">Terraza NY</h1>
+  <div class="eyebrow">PODCAST VR · 2.2</div><h1 id="appTitle">Terraza NY</h1>
   <details style="margin:6px 0"><summary>Ver panorama incluido</summary><img src="terraza-360.jpg" loading="lazy" alt="Imagen panorámica nocturna utilizada como fondo del escenario" style="width:100%;border-radius:8px"><p>Terraza, barandillas, plantas, suelo y ciudad están en una sola panorámica. Solo la mesa, los dos asientos, los micrófonos y los avatares son 3D.</p></details><p id="intro">Terraza fotográfica 360° con ciudad animada sutilmente, mesa y dos asientos virtuales. Activa primero el micrófono si vas a grabar a solas.</p>
 
   <div id="lobby">
@@ -70,7 +70,7 @@ window.addEventListener('error', e => bootError(e.error || e.message));
 window.addEventListener('unhandledrejection', e => bootError(e.reason));
 for (const id of ['btnCrear','btnUnir']) document.getElementById(id).disabled = true;
 const slow = setTimeout(() => bootError('El motor 3D tarda en cargar'), 15000);
-import('./main.js?v=21').then(() => clearTimeout(slow)).catch(e => { clearTimeout(slow); bootError(e); });
+import('./main.js?v=22').then(() => clearTimeout(slow)).catch(e => { clearTimeout(slow); bootError(e); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))).catch(console.warn);
 </script>
 </body>

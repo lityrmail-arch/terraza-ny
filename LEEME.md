@@ -1,4 +1,4 @@
-# Terraza NY · Podcast VR 2.1 — Terraza en una sola imagen
+# Terraza NY · Podcast VR 2.2 — Terraza en una sola imagen
 
 ## Qué cambia
 - Una sola fotografía artística panorámica 2:1 incluye ciudad nocturna, cielo, terraza, suelo, plantas, iluminación y barandillas.
@@ -9,7 +9,7 @@
 - Elimina el modo Atardecer para conservar siempre la misma panorámica nocturna.
 
 ## Cómo instalar
-Sube el CONTENIDO de este ZIP a la raíz del repositorio GitHub Pages, sustituyendo los archivos antiguos. Abre https://lityrmail-arch.github.io/terraza-ny/ y comprueba que diga «2.1». Sube también `terraza-360.jpg` y las texturas.
+Sube el CONTENIDO de este ZIP a la raíz del repositorio GitHub Pages, sustituyendo los archivos antiguos. Abre https://lityrmail-arch.github.io/terraza-ny/ y comprueba que diga «2.2». Sube también `terraza-360-v22.jpg` y las texturas.
 
 ## Cómo grabar solo
 1. En el navegador, pulsa «1 · Activar micrófono (prueba solo)» y acepta el permiso.
