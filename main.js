@@ -41,6 +41,7 @@ placeRig('host');
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if(director){studioCam.aspect=innerWidth/innerHeight;studioCam.updateProjectionMatrix();}
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -249,8 +250,8 @@ function wall(x, z, w, d) {
 wall(0, -3.45, 9, 0.2); wall(0, 3.45, 9, 0.2); wall(-4.45, 0, 0.2, 7); wall(4.45, 0, 0.2, 7);
 
 // Mesa
-const tableMat = new THREE.MeshStandardMaterial({ color: 0x23232b, roughness: 0.4, metalness: 0.5 });
-const table = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.05, 32), tableMat);
+const tableMat = new THREE.MeshStandardMaterial({ color: 0xb67a45, map: woodTexture(), roughness: 0.48, metalness: 0.05 });
+const table = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.065, 64), tableMat);
 table.position.y = 0.74; terrace.add(table);
 const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.72, 12), tableMat);
 leg.position.y = 0.37; terrace.add(leg);
@@ -269,12 +270,31 @@ for (const s of Object.values(SEATS)) {
   terrace.add(stool);
 }
 
+// Sillones tapizados, accesorios y luz ambiental de mesa.
+const fabric = new THREE.MeshStandardMaterial({color:0x51443c,roughness:0.95});
+const cushion = new THREE.MeshStandardMaterial({color:0xc1a184,roughness:0.9});
+function decorBox(w,h,d,x,y,z,mat,parent=terrace){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); parent.add(m); return m;
+}
+for(const sign of [-1,1]){
+ const chair=new THREE.Group(); chair.position.z=sign*1.1; chair.rotation.y=sign===1?0:Math.PI; terrace.add(chair);
+ decorBox(.65,.15,.62,0,.39,0,fabric,chair);
+ decorBox(.59,.10,.55,0,.49,0,cushion,chair);
+ decorBox(.65,.58,.13,0,.70,.31,fabric,chair);
+ for(const x of [-.34,.34]) decorBox(.09,.30,.60,x,.59,0,fabric,chair);
+ const mug=new THREE.Mesh(new THREE.CylinderGeometry(.055,.048,.105,24),new THREE.MeshStandardMaterial({color:0xf4e5cf,roughness:.35}));
+ mug.position.set(.30*sign,.82,.35*sign); terrace.add(mug);
+ const handle=new THREE.Mesh(new THREE.TorusGeometry(.032,.009,8,20),mug.material); handle.position.copy(mug.position); handle.position.x+=.06; terrace.add(handle);
+}
+const lamp=new THREE.Mesh(new THREE.CylinderGeometry(.065,.08,.13,24),new THREE.MeshBasicMaterial({color:0xffd49a})); lamp.position.set(-.42,.84,0); terrace.add(lamp);
+const lampLight=new THREE.PointLight(0xffbc78,1.1,2,2); lampLight.position.set(-.42,.96,0); terrace.add(lampLight);
+
 // Dos micrófonos de podcast sobre la mesa
 for (const sx of [-0.35, 0.35]) {
   const mic = new THREE.Group();
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.32, 8), rimMat);
   stand.position.y = 0.18;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.5, metalness: 0.7 }));
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.09, 6, 16), new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.5, metalness: 0.7 }));
   head.position.y = 0.36;
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.015, 16), rimMat);
   mic.add(stand, head, base);
@@ -385,6 +405,16 @@ function makeAvatar(color) {
   return g;
 }
 const remote = makeAvatar(0x3b6ea5);
+const localAvatar = makeAvatar(0x59473e); scene.add(localAvatar);
+const director = new URLSearchParams(location.search).get('modo')==='realizacion';
+const observers = new Set();
+let observerConn, observerCall;
+const subjectCam=new THREE.PerspectiveCamera(70,16/9,.05,1200);
+const studioCam = new THREE.PerspectiveCamera(48,16/9,.05,1200);
+const views = [[3.1,1.65,0,0,1,0],[1.45,1.45,-.35,0,1.2,1.1],[1.45,1.45,.35,0,1.2,-1.1]];
+function selectView(i){const v=views[i];studioCam.position.set(...v.slice(0,3));studioCam.lookAt(...v.slice(3));}
+selectView(0);
+$('cameraSelect').onchange=e=>{if(Number(e.target.value)<3)selectView(Number(e.target.value));};
 scene.add(remote);
 
 /* ---------- Mandos (en VR) y botón de grabar ---------- */
@@ -415,14 +445,14 @@ const board = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.15), new THREE.MeshB
 board.position.set(0, 0.95, 0.0);
 board.rotation.y = 0;
 terrace.add(board);
-const board2 = board.clone(); board2.rotation.y = Math.PI; terrace.add(board2);
+const board2 = board.clone(); board2.rotation.y = Math.PI; board2.position.z = -0.006; board.position.z = 0.006; terrace.add(board2);
 function drawBoard(text, rec) {
   const g = boardCanvas.getContext('2d');
   g.clearRect(0, 0, 512, 128);
   g.fillStyle = 'rgba(14,16,32,.85)'; g.rect(0, 0, 512, 128); g.fill();
   g.fillStyle = rec ? '#ff4d5e' : '#f3efe6';
   g.font = '600 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 256, 68);
+  g.fillText(text, 256, 68, 490);
   boardTex.needsUpdate = true;
 }
 drawBoard('Esperando a la otra persona…', false);
@@ -433,26 +463,28 @@ let localStream = null, remoteStream = null, audioCtx = null;
 const remoteAudioEl = new Audio(); remoteAudioEl.autoplay = true;
 
 function setEstado(txt, warn = false) { const e = $('estado'); e.textContent = txt; e.classList.toggle('warn', warn); }
-function send(obj) { if (conn && conn.open) conn.send(obj); }
+function send(obj) { if (conn && conn.open) conn.send(obj); if(obj.t==='pose' || obj.t==='mood' || obj.t==='pano') for(const c of observers) if(c.open)c.send({...obj,role:'host'}); }
 
 async function getMic() {
-  if (localStream) return localStream;
+  if (localStream) { await audioCtx.resume(); return localStream; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
   localStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     video: false,
   });
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   return localStream;
 }
 function newCode() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return Array.from({ length: 4 }, () => abc[(Math.random() * abc.length) | 0]).join('');
+  return Array.from({ length: 8 }, (_, i) => abc[crypto.getRandomValues(new Uint32Array(1))[0] % abc.length]).join('');
 }
 const params = new URLSearchParams(location.search);
-const salaParam = (params.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+const salaParam = (params.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 let connOpen = false;
 
 let xrBusy = false;
+let wantHands = false;
 async function enterVR(solo = false) {
   if (xrBusy || renderer.xr.isPresenting) return;
   if (!window.isSecureContext || !navigator.xr) return setEstado('VR no disponible. Abre la URL HTTPS en Meta Quest Browser.', true);
@@ -463,7 +495,7 @@ async function enterVR(solo = false) {
       drawBoard('Modo individual', false);
     }
     // Solicitud directa desde el gesto del usuario, sin esperar comprobaciones previas.
-    const session = await navigator.xr.requestSession('immersive-vr').catch(e => { throw new Error('Paso 1 (requestSession): ' + e.name + ' — ' + e.message); });
+    const session = await navigator.xr.requestSession('immersive-vr', ...(wantHands ? [{optionalFeatures:['hand-tracking']}] : [])).catch(e => { throw new Error('Paso 1 (requestSession): ' + e.name + ' — ' + e.message); });
     try {
       await renderer.xr.setSession(session);
       // El espacio local tiene su origen cerca de la cabeza al iniciar.
@@ -478,6 +510,7 @@ const vrButton = document.createElement('button');
 vrButton.textContent = 'Entrar en VR (sala)';
 vrButton.onclick = () => enterVR(false);
 $('vrslot').appendChild(vrButton);
+$('handsVR').onclick=()=>{wantHands=true;enterVR(false).finally(()=>wantHands=false);};
 $('btnPrueba').onclick = () => {
   if (peer || conn) return setEstado('Ya hay una sala abierta. Recarga para probar individualmente.', true);
   enterVR(true);
@@ -500,6 +533,7 @@ function showRoom() {
   $('btnPrueba').hidden = true;
 }
 function wireConn(c) {
+  if (conn && conn !== c) { c.close(); return; }
   conn = c;
   const onOpen = () => {
     connOpen = true;
@@ -513,14 +547,16 @@ function wireConn(c) {
   if (conn.open) onOpen(); else conn.on('open', onOpen);
   conn.on('data', onData);
   conn.on('close', () => {
-    connOpen = false; remote.visible = false;
+    connOpen = false; remote.visible = false; $('btnInicio').disabled = true;
     setEstado('La otra persona se desconectó. La sesión grabada está lista para descargar.', true);
     endSession();
   });
   conn.on('error', (e) => setEstado('Error de conexión: ' + e, true));
 }
 function wireCall(c) {
+  if (!c) return setEstado('No se pudo iniciar la voz.', true);
   call = c;
+  c.on('close', () => { endSession(); remoteStream = null; $('btnInicio').disabled = true; setEstado('Voz desconectada. Guarda la grabación y recarga para otra sala.', true); });
   call.on('stream', (s) => {
     remoteStream = s;
     remoteAudioEl.srcObject = s;
@@ -543,18 +579,19 @@ if (salaParam) {
 $('btnCrear').onclick = async () => {
   try { await getMic(); } catch { return setEstado('Necesito permiso de micrófono para continuar.', true); }
   try { await loadPeer(); } catch(e) { return setEstado(e.message, true); }
+  if (peer) peer.destroy();
   const code = newCode();
   placeRig('host');
   peer = new Peer(ID_PREFIX + code);
   peer.on('open', () => {
     const link = location.origin + location.pathname + '?sala=' + code;
     $('codigo').hidden = false; $('codigo').textContent = code;
-    $('enlace').value = link; $('invitar').hidden = false;
+    $('enlace').value = link; $('directorLink').href=link+'&modo=realizacion'; $('directorLink').hidden=false; $('invitar').hidden = false;
     setEstado('Sala abierta. Manda el enlace a la otra persona y espera…');
     $('lobby').hidden = true;
   });
-  peer.on('connection', wireConn);
-  peer.on('call', (c) => { c.answer(localStream); wireCall(c); });
+  peer.on('connection', c=>{if(c.metadata?.director){if(observers.size){c.close();return;} observers.add(c);c.on('close',()=>observers.delete(c));c.on('open',()=>{c.send({t:'mood',m:currentMood});c.send({t:'pano',y:panoYaw});});}else wireConn(c);});
+  peer.on('call', (c) => { if (call || (conn && conn.peer !== c.peer)) { c.close(); return; } c.answer(localStream); wireCall(c); });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
   peer.on('error', (e) => {
     if (e.type === 'unavailable-id') setEstado('Ese código ya existe, pulsa «Crear sala» otra vez.', true);
@@ -565,9 +602,10 @@ $('btnCrear').onclick = async () => {
 
 $('btnUnir').onclick = async () => {
   const code = $('inpCodigo').value.trim().toUpperCase();
-  if (code.length !== 4) return setEstado('Escribe el código de 4 caracteres.', true);
+  if (code.length !== 8) return setEstado('Escribe el código de 8 caracteres.', true);
   try { await getMic(); } catch { return setEstado('Necesito permiso de micrófono para continuar.', true); }
   try { await loadPeer(); } catch(e) { return setEstado(e.message, true); }
+  if (peer) peer.destroy();
   placeRig('guest');
   setEstado('Conectando…');
   peer = new Peer();
@@ -596,27 +634,28 @@ let lastSend = 0;
 const _q = new THREE.Quaternion();
 function packPose() {
   const p = (o) => [o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w];
-  return { t: 'pose', h: p(camera), a: p(ctrls[0]), b: p(ctrls[1]), xr: renderer.xr.isPresenting };
+  return { t: 'pose', h: p(camera), a: p(ctrls[0]), b: p(ctrls[1]), fingers: hands.map(h=>h.visible?jointNames.map(n=>{const j=h.joints[n];return j?.visible?[j.position.x,j.position.y,j.position.z,j.jointRadius||.008]:null;}):null), xr: renderer.xr.isPresenting };
 }
 function onData(d) {
-  if (d.t === 'pose') applyRemotePose(d);
+  if (d.t === 'rec-start') startRec();
+  else if (d.t === 'rec-stop') endSession();
+  else if (d.t === 'pose') {applyRemotePose(d); if(myRole==='host')for(const c of observers)if(c.open)c.send({...d,role:'guest'});}
   else if (d.t === 'mood') setMood(d.m, true);
   else if (d.t === 'pano') setPanoYaw(d.y, true);
 }
-function applyRemotePose(d) {
-  const role = myRole === 'host' ? 'guest' : 'host';
+function applyRemotePose(d, avatar=remote, role=myRole === 'host' ? 'guest' : 'host') {
   const s = SEATS[role];
-  remote.position.copy(s.pos);
-  remote.rotation.y = s.rotY;
-  const { headG, torso, hA, hB } = remote.userData;
+  avatar.position.copy(s.pos);
+  avatar.rotation.y = s.rotY;
+  const { headG, torso, hA, hB } = avatar.userData;
   headG.position.set(d.h[0], d.h[1], d.h[2]);
   headG.quaternion.set(d.h[3], d.h[4], d.h[5], d.h[6]);
   _q.copy(headG.quaternion);
   const yaw = new THREE.Euler().setFromQuaternion(_q, 'YXZ').y;
   torso.position.set(d.h[0], Math.max(d.h[1] - 0.45, 0.4), d.h[2] + 0.02);
   torso.rotation.set(0, yaw, 0);
-  const showHands = d.xr;
-  hA.visible = hB.visible = showHands;
+  const showHands = d.xr; updateFingers(avatar,d.fingers);
+  hA.visible = showHands && !d.fingers?.[0]; hB.visible = showHands && !d.fingers?.[1];
   hA.position.set(d.a[0], d.a[1], d.a[2]);
   hB.position.set(d.b[0], d.b[1], d.b[2]);
 }
@@ -634,34 +673,38 @@ function pickMime() {
   return '';
 }
 function maybeStartSession() {
-  if (rec.on || rec.finished || !connOpen || !remoteStream || !localStream) return;
-  startRec();
+  if (rec.on || !connOpen || !remoteStream || !localStream) return;
+  $('btnInicio').disabled = false;
+  drawBoard('Listos · pulsa REC', false);
+  setEstado('Voz conectada. Podéis iniciar la grabación.');
 }
 function startRec() {
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (rec.on || rec.saving || !connOpen || !remoteStream || !localStream) return;
+  if (!window.MediaRecorder) return setEstado('Grabación no soportada.', true);
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => setEstado('No se pudo activar el audio.', true));
   const dest = audioCtx.createMediaStreamDestination();
   const srcL = audioCtx.createMediaStreamSource(localStream); srcL.connect(dest);
   const srcR = audioCtx.createMediaStreamSource(remoteStream); srcR.connect(dest);
   rec.nodes = [srcL, srcR]; rec.chunks = [];
   const mime = pickMime();
-  rec.mr = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined);
+  try { rec.mr = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined); } catch(e) { rec.nodes.forEach(n=>n.disconnect()); return setEstado('Error de grabación: '+e.message,true); }
   rec.mr.ondataavailable = (e) => e.data.size && rec.chunks.push(e.data);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   rec.mr.onstop = () => {
     const type = rec.mr.mimeType || 'audio/webm';
     const ext = type.includes('ogg') ? 'ogg' : 'webm';
     const d = { name: `podcast-${stamp}.${ext}`, url: URL.createObjectURL(new Blob(rec.chunks, { type })) };
-    downloads.push(d); renderDownloads();
+    downloads.push(d); renderDownloads(); rec.saving = false; $('btnInicio').disabled = !connOpen || !remoteStream; 
     if (!renderer.xr.isPresenting) { const a = document.createElement('a'); a.href = d.url; a.download = d.name; a.click(); }
   };
-  rec.mr.start(1000);
-  rec.on = true; rec.t0 = performance.now();
-  $('btnFin').disabled = false;
+  try { rec.mr.start(1000); } catch(e) { rec.nodes.forEach(n=>n.disconnect()); return setEstado('No se pudo grabar: '+e.message,true); }
+  rec.on = true; rec.t0 = performance.now(); if($('autoVideo').checked)startVideo();
+  $('btnFin').disabled = false; $('btnInicio').disabled = true;
   recBtn.material.emissive.set(0xff1133);
 }
 function endSession() {
   if (!rec.on) return;
-  rec.on = false; rec.finished = true;
+  rec.on = false; rec.saving = true; if($('autoVideo').checked)stopVideo();
   try { rec.mr.stop(); } catch {}
   rec.nodes.forEach((n) => { try { n.disconnect(); } catch {} });
   $('btnFin').disabled = true;
@@ -677,26 +720,49 @@ function renderDownloads() {
     box.appendChild(a);
   }
 }
-$('btnFin').onclick = endSession;
+function toggleRec() { if (rec.on) { endSession(); send({t:'rec-stop'}); } else if (!rec.saving && connOpen && remoteStream) { startRec(); if(rec.on) send({t:'rec-start'}); } }
+$('btnInicio').onclick = toggleRec;
+$('btnFin').onclick = toggleRec;
+const jointNames=['wrist',...['thumb','index-finger','middle-finger','ring-finger','pinky-finger'].flatMap(f=> (f==='thumb'?['metacarpal','phalanx-proximal','phalanx-distal','tip']:['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip']).map(n=>f+'-'+n))];
+const jointGeo=new THREE.SphereGeometry(1,8,6), jointMat=new THREE.MeshStandardMaterial({color:0xc99c7d,roughness:.8});
+const hands=[0,1].map(i=>{const h=renderer.xr.getHand(i);rig.add(h);h.addEventListener('connected',()=>{});return h;});
+function fingerMeshes(parent){return jointNames.map(()=>{const m=new THREE.Mesh(jointGeo,jointMat);m.visible=false;parent.add(m);return m;});}
+const ownFingers=hands.map(()=>fingerMeshes(rig));
+function drawFingers(meshes,data){meshes.forEach((m,i)=>{const j=data?.[i];m.visible=!!j;if(j){m.position.set(...j.slice(0,3));m.scale.setScalar(j[3]);}});}
+function updateFingers(avatar,data){if(!avatar.userData.fingers)avatar.userData.fingers=[fingerMeshes(avatar),fingerMeshes(avatar)];avatar.userData.fingers.forEach((m,i)=>drawFingers(m,data?.[i]));if(data?.[0])avatar.userData.hA.visible=false;if(data?.[1])avatar.userData.hB.visible=false;}
+const pinched=[false,false];
+function trackHands(pose){ownFingers.forEach((m,i)=>{drawFingers(m,pose.fingers[i]);const h=hands[i],a=h.joints['thumb-tip'],b=h.joints['index-finger-tip'];if(!pose.fingers[i]||!a?.visible||!b?.visible){pinched[i]=false;return;}const pinch=a.position.distanceTo(b.position)<.025;if(pinch&&!pinched[i]){const pos=b.getWorldPosition(new THREE.Vector3());if(pos.distanceTo(recBtn.getWorldPosition(new THREE.Vector3()))<.14)toggleRec();}pinched[i]=pinch;});}
+const ray = new THREE.Raycaster();
+for (const c of ctrls) c.addEventListener('select', () => { c.updateWorldMatrix(true,false); ray.setFromXRController ? ray.setFromXRController(c) : (ray.ray.origin.setFromMatrixPosition(c.matrixWorld), ray.ray.direction.set(0,0,-1).transformDirection(c.matrixWorld)); if (ray.intersectObject(recBtn).length) toggleRec(); });
 $('moodAtardecer').onclick = () => setMood('atardecer');
 $('moodNoche').onclick = () => setMood('noche');
 $('panoIzq').onclick = () => setPanoYaw(panoYaw - 15);
 $('panoDer').onclick = () => setPanoYaw(panoYaw + 15);
-addEventListener('beforeunload', (e) => { if (rec.on) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', (e) => { if (rec.on || rec.saving) { e.preventDefault(); e.returnValue = ''; } });
 
+/* ---------- Realización y vídeo experimental ---------- */
+let videoRec=null, captureRenderer=null, videoNodes=[], videoTracks=[], videoChunks=[], lastVideo=0, observerMix=null;
+function mixedAudio(streams){const dest=audioCtx.createMediaStreamDestination();const nodes=streams.filter(Boolean).map(s=>{const n=audioCtx.createMediaStreamSource(s);const gain=audioCtx.createGain();gain.gain.value=.7;n.connect(gain).connect(dest);return n;});return {dest,nodes};}
+async function connectDirector(){if(peer)return;await loadPeer();audioCtx=new AudioContext();await audioCtx.resume();peer=new Peer();peer.on('open',()=>{observerConn=peer.connect(ID_PREFIX+salaParam,{reliable:true,metadata:{director:true}});observerConn.on('open',()=>setEstado('Realización conectada; esperando voces.'));observerConn.on('data',d=>{if(d.t==='pose'){const av=d.role==='host'?localAvatar:remote;av.visible=true;applyRemotePose(d,av,d.role);}else onData(d);});observerConn.on('close',()=>{stopVideo();setEstado('Sala cerrada.',true);});});peer.on('call',c=>{if(c.peer!==ID_PREFIX+salaParam){c.close();return;}c.answer();c.on('stream',s=>{remoteStream=s;remoteAudioEl.srcObject=s;remoteAudioEl.play().catch(()=>{});setEstado('Realización: audio recibido.');});});peer.on('error',e=>setEstado(e.message,true));}
+function startVideo(){if(videoRec)return;try{if(!audioCtx||!remoteStream)throw Error('Espera a que llegue el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'}))});renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;};videoRec.start(1000);$('videoStart').disabled=true;setEstado('Grabando vídeo.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
+function stopVideo(){if(videoRec?.state==='recording')videoRec.stop();}
+$('videoStart').onclick=startVideo;$('videoStop').onclick=stopVideo;
+if(director){$('cameraSelect').querySelector('[value="3"]').disabled=true;$('lobby').hidden=true;$('btnPrueba').hidden=true;$('vrslot').hidden=true;$('handsVR').hidden=true;$('directorConnect').hidden=false;$('directorConnect').onclick=()=>connectDirector().catch(e=>setEstado(e.message,true));}
 /* ---------- Bucle ---------- */
 let lastBoard = 0;
 setMood('noche');
 renderer.setAnimationLoop((time) => {
   const now = performance.now();
-  if (now - lastSend > 50) { lastSend = now; send(packPose()); }
+  if(!director){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
+  if(!director && myRole==='host' && observers.size && remoteStream && localStream && !observerCall){const c=[...observers].find(c=>c.open);if(c){observerMix=mixedAudio([localStream,remoteStream]);observerCall=peer.call(c.peer,observerMix.dest.stream);observerCall?.on('close',()=>{observerCall=null;observerMix.nodes.forEach(n=>n.disconnect());});}}
+  if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director)localAvatar.visible=false;}
   if (rec.on && now - lastBoard > 500) {
     lastBoard = now;
     const s = Math.floor((now - rec.t0) / 1000);
     drawBoard(`● GRABANDO  ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true);
   }
   recBtn.scale.y = rec.on ? 0.6 : 1;
-  renderer.render(scene, camera);
+  renderer.render(scene, director?studioCam:camera);
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = false;

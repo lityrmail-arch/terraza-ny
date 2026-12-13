@@ -1,1 +1,1 @@
-0.7: publicar carpeta en un sitio nuevo, abrir URL final directamente en Quest Browser. Primero Entrar en terraza 360°. Si falla, Prueba básica VR. Anotar log. El modo directo solo muestra el panorama, no incluye mesa 3D ni podcast. La aplicación completa anterior permanece en podcast.html. No probado en Quest. Se eliminó _headers para usar la política predeterminada del navegador.
+Versión 0.8: abrir index.html en GitHub Pages. Consultar LEEME.md.
