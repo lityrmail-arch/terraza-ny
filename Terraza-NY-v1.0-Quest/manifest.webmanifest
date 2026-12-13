@@ -1,0 +1,16 @@
+{
+  "name": "Terraza NY · Podcast VR",
+  "short_name": "Terraza NY",
+  "description": "Podcast en VR para dos personas en una terraza de Nueva York.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0e1020",
+  "theme_color": "#0e1020",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
