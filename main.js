@@ -10,9 +10,12 @@ const ID_PREFIX = 'terraza-ny-';
 
 /* ---------- Render base ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+// Los menús VR siguen siendo MeshBasicMaterial (no expuestos a iluminación física).
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
 document.body.prepend(renderer.domElement);
@@ -90,48 +93,35 @@ const starsGeo = new THREE.BufferGeometry();
 const stars = new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false }));
 scene.add(stars);
 
-/* ---------- Panorama real de noche (opcional) ----------
-   Pon una foto 360° equirectangular (2:1, ideal 4096×2048) en esta carpeta con el
-   nombre  panorama-noche.jpg  y se usará en el ambiente «Noche». Si no existe,
-   se usa el skyline dibujado por código. */
-let panoMesh = null, panoYaw = 0, currentMood = 'noche';
+/* ---------- Terraza fotográfica 360°: TODA la arquitectura está en una sola imagen ---------- */
+let panoMesh = null, panoYaw = 0, currentMood = 'noche', panoVideo = null;
 function installPano(tex) {
   tex.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.SphereGeometry(500, 64, 40);
-  geo.scale(-1, 1, 1); // se ve por dentro y sin espejo
-  panoMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, fog: false, depthWrite: false }));
-  panoMesh.renderOrder = -2; panoMesh.visible = false;
-  panoMesh.rotation.y = THREE.MathUtils.degToRad(panoYaw);
-  scene.add(panoMesh);
-  $('moodNoche').textContent = 'Noche · Panorama animado';
-  setMood(currentMood, true);
+  tex.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const geo = new THREE.SphereGeometry(500,64,40); geo.scale(-1,1,1);
+  panoMesh = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,fog:false,depthWrite:false,toneMapped:false}));
+  panoMesh.position.y=1.22; panoMesh.renderOrder=-2; panoMesh.visible=false; panoMesh.rotation.y=THREE.MathUtils.degToRad(panoYaw);
+  scene.add(panoMesh); $('moodNoche').textContent='Terraza · Noche 360°';
+  setMood(currentMood,true);
 }
-// 1º se busca un vídeo 360° en bucle (fondo-noche.mp4); si no hay, una imagen fija (panorama-noche.jpg).
-let panoVideo = null;
-function loadPanoImage() {
-  new THREE.TextureLoader().load('panorama-noche.jpg', (t) => { t.anisotropy = 4; installPano(t); }, undefined, () => {});
-}
-(function loadPanoVideo() {
-  const v = document.createElement('video');
-  v.crossOrigin = 'anonymous'; v.loop = true; v.muted = true; v.defaultMuted = true;
-  v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
-  v.addEventListener('error', loadPanoImage, { once: true });
-  v.addEventListener('loadeddata', () => {
-    panoVideo = v;
-    const t = new THREE.VideoTexture(v);
-    t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    installPano(t);
-  }, { once: true });
-  v.src = 'fondo-noche.mp4';
-  v.load();
-})();
-const playPano = () => { if (panoVideo && panoMesh && panoMesh.visible) panoVideo.play().catch(() => {}); };
-addEventListener('pointerdown', playPano);
-renderer.xr.addEventListener('sessionstart', playPano);
-function setPanoYaw(deg, fromRemote = false) {
-  panoYaw = deg;
-  if (panoMesh) panoMesh.rotation.y = THREE.MathUtils.degToRad(deg);
-  if (!fromRemote) send({ t: 'pano', y: deg });
+new THREE.TextureLoader().load('terraza-360.jpg',installPano,undefined,()=>{
+  console.error('No se pudo cargar la terraza panorámica');
+  setEstado('Falta terraza-360.jpg. Comprueba que has subido todos los archivos.',true);
+});
+// Iluminación ambiental de los materiales metálicos desde un reflejo ligero de la ciudad.
+new THREE.TextureLoader().load('entorno-reflejos.jpg',tex=>{
+  try {
+    tex.mapping=THREE.EquirectangularReflectionMapping;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const env=pmrem.fromEquirectangular(tex);
+    scene.environment=env.texture;
+    pmrem.dispose();tex.dispose();
+  } catch(e){ console.warn('Iluminación ambiental sin reflejos:',e); }
+});
+function setPanoYaw(deg,fromRemote=false){
+  panoYaw=deg;if(panoMesh)panoMesh.rotation.y=THREE.MathUtils.degToRad(deg);if(typeof panTraffic!=='undefined')panTraffic.rotation.y=THREE.MathUtils.degToRad(deg);
+  if(!fromRemote)send({t:'pano',y:deg});
 }
 
 /* ---------- Luces ---------- */
@@ -141,282 +131,134 @@ const sun = new THREE.DirectionalLight(0xffa56b, 1.6);
 sun.position.set(-55, 8, -83);
 scene.add(sun);
 
-/* ---------- Skyline de Nueva York (procedural) ---------- */
-function windowTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, 64, 128);
-  const warm = ['#ffd88a', '#ffe9b8', '#ffc470', '#a9d4ff'];
-  for (let r = 0; r < 16; r++) for (let col = 0; col < 8; col++) {
-    if (Math.random() < 0.45) {
-      g.fillStyle = warm[(Math.random() * warm.length) | 0];
-      g.fillRect(col * 8 + 2, r * 8 + 2, 4, 5);
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const winTex = windowTexture();
-const bldMat = new THREE.MeshStandardMaterial({
-  color: 0x15151d, roughness: 0.95, metalness: 0,
-  emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 0.9,
-});
-const skyline = new THREE.Group();
-scene.add(skyline);
-
-function building(x, z, w, d, top, h) {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const uv = geo.attributes.uv;
-  const su = ((w + d) / 2) / 16, sv = h / 56;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-  const m = new THREE.Mesh(geo, bldMat);
-  m.position.set(x, top - h / 2, z);
-  skyline.add(m);
-  return m;
-}
-function rnd(a, b) { return a + Math.random() * (b - a); }
-
-// Edificios lejanos y cercanos en anillo
-for (let i = 0; i < 150; i++) {
-  const ang = Math.random() * Math.PI * 2;
-  const near = i < 45;
-  const r = near ? rnd(22, 55) : rnd(70, 300);
-  const w = near ? rnd(8, 18) : rnd(12, 34), d = near ? rnd(8, 18) : rnd(12, 34);
-  const top = near ? rnd(-9, 2) : rnd(25, 125) * (0.6 + r / 500);
-  const h = top + 60;
-  building(Math.cos(ang) * r, Math.sin(ang) * r, w, d, top, h);
-}
-// Empire State (aprox.): escalones + aguja, al frente-izquierda
-{
-  const x = -70, z = -150;
-  building(x, z, 34, 34, 70, 140);
-  building(x, z, 24, 24, 110, 40);
-  building(x, z, 15, 15, 140, 30);
-  building(x, z, 8, 8, 160, 20);
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 2.2, 40, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffe0a8 }));
-  spire.position.set(x, 180, z);
-  skyline.add(spire);
-  const crown = new THREE.Mesh(new THREE.BoxGeometry(7, 14, 7), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
-  crown.position.set(x, 168, z);
-  skyline.add(crown);
-}
-// Tanques de agua típicos sobre azoteas cercanas
-for (let i = 0; i < 4; i++) {
-  const ang = rnd(0, Math.PI * 2), r = rnd(26, 46);
-  const tank = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 3, 12), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }));
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x33261b, roughness: 1 }));
-  cone.position.y = 2.1; body.position.y = 0.6;
-  tank.add(body, cone);
-  tank.position.set(Math.cos(ang) * r, 3.2, Math.sin(ang) * r);
-  skyline.add(tank);
-}
-
-/* ---------- Terraza ---------- */
-function surfaceTexture(kind) {
- const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
- let seed=91;const r=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
- g.fillStyle=kind==='fabric'?'#b9aa96':kind==='metal'?'#55565a':'#775039';g.fillRect(0,0,512,512);
- if(kind==='wood'){for(let j=0;j<8;j++){const y=j*64;g.fillStyle=`hsl(27 32% ${29+r()*12}%)`;g.fillRect(0,y,512,62);g.fillStyle='#241a15';g.fillRect(0,y+62,512,2);for(let i=0;i<180;i++){const yy=y+r()*62;g.strokeStyle=r()>.5?'#e0a66a22':'#20140e33';g.lineWidth=.4+r();g.beginPath();g.moveTo(0,yy);g.bezierCurveTo(170,yy+r()*7,330,yy-r()*7,512,yy);g.stroke();}}}
- else {for(let y=0;y<512;y+=4)for(let x=0;x<512;x+=4){g.fillStyle=kind==='metal'?'#111111':'#51453755';g.fillRect(x,y,kind==='metal'?2:3,kind==='metal'?2:1);}}
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
-}
-function woodTexture(){const t=surfaceTexture('wood');t.repeat.set(3,2);return t;}
+/* ---------- Estudio minimalista: fotografía + SOLO mesa, asientos, micrófonos ---------- */
 const terrace = new THREE.Group();
 scene.add(terrace);
-
-const floor = new THREE.Mesh(new THREE.BoxGeometry(9, 0.2, 7), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.9 }));
-floor.position.y = -0.1;
-terrace.add(floor);
-
-// Muro perimetral + barandilla
-const wallMat = new THREE.MeshBasicMaterial({color:0x9dc8df,transparent:true,opacity:.035,depthWrite:false,side:THREE.DoubleSide});
-const rimMat = new THREE.MeshStandardMaterial({color:0x30343a,roughness:.32,metalness:.65});
-function wall(x,z,w,d){
- const horizontal=w>d, length=horizontal?w:d;
- const glass=new THREE.Mesh(new THREE.BoxGeometry(horizontal?w:.012,1.02,horizontal?.012:d),wallMat);glass.position.set(x,.55,z);terrace.add(glass);
- for(const y of [.045,1.08]){const r=new THREE.Mesh(new THREE.BoxGeometry(horizontal?w:.055,.045,horizontal?.055:d),rimMat);r.position.set(x,y,z);terrace.add(r);}
- const n=Math.ceil(length/1.5);for(let i=0;i<=n;i++){const t=-length/2+length*i/n;const post=new THREE.Mesh(new THREE.BoxGeometry(.035,1.08,.035),rimMat);post.position.set(x+(horizontal?t:0),.54,z+(horizontal?0:t));terrace.add(post);}
-}
-wall(0,-3.45,9,.2);wall(0,3.45,9,.2);wall(-4.45,0,.2,7);wall(4.45,0,.2,7);
-// Tráfico ambiental simulado, debajo de la azotea.
-const traffic=new THREE.Group();scene.add(traffic);
-const wheelGeo=new THREE.CylinderGeometry(.18,.18,.11,12);wheelGeo.rotateZ(Math.PI/2);
-const tireMat=new THREE.MeshStandardMaterial({color:0x111216,roughness:.95});
-const hubGeo=new THREE.CylinderGeometry(.085,.085,.12,10);hubGeo.rotateZ(Math.PI/2);
-const hubMat=new THREE.MeshStandardMaterial({color:0x9299a1,metalness:.7,roughness:.4});
-const carGeo=new THREE.BoxGeometry(.72,.38,1.65), lightGeo=new THREE.BoxGeometry(.18,.12,.08);
-const cars=[];for(let i=0;i<32;i++){const car=new THREE.Group();const body=new THREE.Mesh(carGeo,new THREE.MeshStandardMaterial({color:[0x343d49,0x9a793c,0x575963][i%3],roughness:.5}));car.add(body);const roof=new THREE.Mesh(new THREE.BoxGeometry(.58,.24,.8),new THREE.MeshStandardMaterial({color:0x263747,roughness:.28,metalness:.3}));roof.position.set(0,.27,-.08);car.add(roof);for(const side of [-1,1])for(const end of [-1,1]){const l=new THREE.Mesh(lightGeo,new THREE.MeshBasicMaterial({color:end===1?0xffe7bb:0xff3525}));l.position.set(side*.23,.02,end*.85);car.add(l);}for(const x of [-.36,.36])for(const z of [-.53,.53]){const wheel=new THREE.Mesh(wheelGeo,tireMat);wheel.position.set(x,-.12,z);car.add(wheel);const hub=new THREE.Mesh(hubGeo,hubMat);hub.position.copy(wheel.position);car.add(hub);}traffic.add(car);cars.push({car,phase:i/32,speed:.022+(i%4)*.004,lane:i%4});}
-function moveTraffic(t){for(const {car,phase,speed,lane} of cars){const u=((t*.001*speed+phase)%1)*100-50;const sign=lane%2?1:-1;const side=lane<2?1:-1;car.position.set(u*sign,-7.92,side*17+sign*.8);car.rotation.y=sign*Math.PI/2;}}
-
-// Calles visibles bajo el cristal: geometría alineada con los carriles animados.
-const asphalt=new THREE.MeshStandardMaterial({color:0x242830,roughness:.96});const lanePaint=new THREE.MeshBasicMaterial({color:0x9b896a});
-for(const z of [-17,17]){const road=new THREE.Mesh(new THREE.BoxGeometry(104,.12,5.8),asphalt);road.position.set(0,-8.29,z);traffic.add(road);for(let x=-48;x<=48;x+=6){const mark=new THREE.Mesh(new THREE.BoxGeometry(2.2,.012,.045),lanePaint);mark.position.set(x,-8.22,z);traffic.add(mark);}for(let x=-45;x<=45;x+=10){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,2.6,6),rimMat);pole.position.set(x,-6.95,z+3);traffic.add(pole);const glow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0xffcf88}));glow.position.set(x,-5.65,z+3);traffic.add(glow);}}
-// Aceras y pasos peatonales: referencias visuales bajo la barandilla.
-const sidewalkMat=new THREE.MeshStandardMaterial({color:0x55535a,roughness:.92});
-const curbGeo=new THREE.BoxGeometry(104,.16,1.15), crossingGeo=new THREE.BoxGeometry(.28,.012,4.8);
-for(const z of [-17,17]){for(const side of [-1,1]){const curb=new THREE.Mesh(curbGeo,sidewalkMat);curb.position.set(0,-8.20,z+side*3.45);traffic.add(curb);}for(const x of [-36,36])for(let k=0;k<8;k++){const stripe=new THREE.Mesh(crossingGeo,lanePaint);stripe.position.set(x+k*.48,-8.215,z);traffic.add(stripe);}}
-// Mesa
-const tableMat = new THREE.MeshStandardMaterial({ color: 0xb67a45, map: woodTexture(), roughness: 0.48, metalness: 0.05 });
-const table = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.065, 64), tableMat);
-table.position.y = 0.74; terrace.add(table);
-const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.72, 12), tableMat);
-leg.position.y = 0.37; terrace.add(leg);
-const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 24), tableMat);
-foot.position.y = 0.015; terrace.add(foot);
-
-// Sillones tapizados, accesorios y luz ambiental de mesa.
-const weave=surfaceTexture("fabric");weave.repeat.set(3,3);
-const fabric = new THREE.MeshStandardMaterial({color:0x8d7967,map:weave,roughness:0.95});
-const cushion = new THREE.MeshStandardMaterial({color:0xe2c7a8,map:weave,roughness:0.9});
-function decorBox(w,h,d,x,y,z,mat,parent=terrace){
- const r=Math.min(w,h,d)*.18, a=w/2-r,b=h/2-r;const sh=new THREE.Shape();sh.moveTo(-a,-b);sh.lineTo(a,-b);sh.lineTo(a,b);sh.lineTo(-a,b);sh.closePath();const geo=new THREE.ExtrudeGeometry(sh,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3,steps:1});geo.translate(0,0,-(d-2*r)/2);const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;
-}
-for(const sign of [-1,1]){
- const chair=new THREE.Group(); chair.position.z=sign*1.1; chair.rotation.y=sign===1?0:Math.PI; terrace.add(chair);
- decorBox(.65,.15,.62,0,.39,0,fabric,chair);
- decorBox(.59,.10,.55,0,.49,0,cushion,chair);
- decorBox(.65,.58,.13,0,.70,.31,fabric,chair);
- for(const x of [-.34,.34]) decorBox(.09,.30,.60,x,.59,0,fabric,chair);
- const mug=new THREE.Mesh(new THREE.CylinderGeometry(.055,.048,.105,24),new THREE.MeshStandardMaterial({color:0xf4e5cf,roughness:.35}));
- mug.position.set(.30*sign,.835,.35*sign); terrace.add(mug);
- const handle=new THREE.Mesh(new THREE.TorusGeometry(.032,.009,8,20),mug.material); handle.position.copy(mug.position); handle.position.x+=.06; terrace.add(handle);
-}
-const lamp=new THREE.Mesh(new THREE.CylinderGeometry(.065,.08,.13,24),new THREE.MeshBasicMaterial({color:0xffd49a})); lamp.position.set(-.42,.84,0); terrace.add(lamp);
-const lampLight=new THREE.PointLight(0xffbc78,1.1,2,2); lampLight.position.set(-.42,.96,0); terrace.add(lampLight);
-
-// Detalles de estudio: alfombra, costuras, posavasos y luz indirecta.
-const rugTex=surfaceTexture('fabric');rugTex.repeat.set(5,5);
-const rug=new THREE.Mesh(new THREE.CircleGeometry(1.48,64),new THREE.MeshStandardMaterial({color:0x62554b,map:rugTex,roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.y=.006;terrace.add(rug);
-const brass=new THREE.MeshStandardMaterial({color:0x9c774c,metalness:.65,roughness:.35});
-const tableRim=new THREE.Mesh(new THREE.TorusGeometry(.692,.009,8,64),brass);tableRim.rotation.x=Math.PI/2;tableRim.position.y=.74;terrace.add(tableRim);
-const coasterMat=new THREE.MeshStandardMaterial({color:0x362820,roughness:.85});
-for(const sign of [-1,1]){const coaster=new THREE.Mesh(new THREE.CylinderGeometry(.078,.078,.008,32),coasterMat);coaster.position.set(.30*sign,.778,.35*sign);terrace.add(coaster);}
-const stripMat=new THREE.MeshBasicMaterial({color:0xffbd75});
-for(const z of [-3.39,3.39]){const strip=new THREE.Mesh(new THREE.BoxGeometry(8.7,.018,.025),stripMat);strip.position.set(0,.025,z);terrace.add(strip);}
-for(const x of [-4.39,4.39]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.025,.018,6.7),stripMat);strip.position.set(x,.025,0);terrace.add(strip);}
-// Volúmenes cercanos bajo la terraza, independientes del panorama distante.
-const nearCity=new THREE.Group();scene.add(nearCity);
-const roofMat=new THREE.MeshStandardMaterial({color:0x30323a,roughness:.95});
-for(const z of [-25,25])for(let x=-40;x<=40;x+=16){const h=5+Math.abs(x%7);const b=new THREE.Mesh(new THREE.BoxGeometry(12,h,8),bldMat);b.position.set(x,-8.35+h/2-2,z);nearCity.add(b);const roof=new THREE.Mesh(new THREE.BoxGeometry(12.2,.18,8.2),roofMat);roof.position.set(x,-10.35+h,z);nearCity.add(roof);}
-// Halos suaves en las calles, sin añadir luces dinámicas costosas.
-const haloCanvas=document.createElement('canvas');haloCanvas.width=haloCanvas.height=64;const hg=haloCanvas.getContext('2d');const grad=hg.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,'rgba(255,190,100,.55)');grad.addColorStop(1,'rgba(255,190,100,0)');hg.fillStyle=grad;hg.fillRect(0,0,64,64);const haloTex=new THREE.CanvasTexture(haloCanvas);
-const haloMat=new THREE.MeshBasicMaterial({map:haloTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
-for(const z of [-17,17])for(let x=-45;x<=45;x+=10){const halo=new THREE.Mesh(new THREE.PlaneGeometry(5,5),haloMat);halo.rotation.x=-Math.PI/2;halo.position.set(x,-8.205,z+2);traffic.add(halo);}
-// Sombras de contacto precalculadas: sin mapas de sombras dinámicos.
-const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
-const sg=shadowCanvas.getContext('2d'), sr=sg.createRadialGradient(64,64,8,64,64,64);
-sr.addColorStop(0,'rgba(0,0,0,.55)');sr.addColorStop(.45,'rgba(0,0,0,.32)');sr.addColorStop(1,'rgba(0,0,0,0)');sg.fillStyle=sr;sg.fillRect(0,0,128,128);
-const contactMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
-function contactShadow(x,z,w,d,y=.012){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),contactMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);terrace.add(m);}
-contactShadow(0,0,1.65,1.65);for(const z of [-1.1,1.1])contactShadow(0,z,1.1,1.05);
-for(const x of [-4,4])for(const z of [-3,3])contactShadow(x,z,.95,.95);
-// Zócalo arquitectónico bajo la cubierta, para evitar una plataforma flotante.
-const facadeMat=new THREE.MeshStandardMaterial({color:0x333039,roughness:.85});
-const podium=new THREE.Mesh(new THREE.BoxGeometry(8.85,8,6.85),facadeMat);podium.position.y=-4.22;terrace.add(podium);
-const fascia=new THREE.Mesh(new THREE.BoxGeometry(9.08,.22,7.08),rimMat);fascia.position.y=-.24;terrace.add(fascia);
-// Patas metálicas y costuras de los sillones.
-const stitchMat=new THREE.MeshStandardMaterial({color:0xc4aa8e,roughness:.95});
-for(const z of [-1.1,1.1]){for(const x of [-.24,.24])for(const dz of [-.22,.22]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.018,.31,8),rimMat);m.position.set(x,.155,z+dz);terrace.add(m);}for(const x of [-.265,.265]){const m=new THREE.Mesh(new THREE.BoxGeometry(.008,.008,.47),stitchMat);m.position.set(x,.545,z);terrace.add(m);}}
-// Pequeñas luces de balizamiento con halo, sin fuentes dinámicas adicionales.
-for(const x of [-4.1,4.1])for(const z of [-2.1,0,2.1]){const base=new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,.22,12),rimMat);base.position.set(x,.11,z);terrace.add(base);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.035,12),stripMat);cap.position.set(x,.23,z);terrace.add(cap);const glow=new THREE.Mesh(new THREE.PlaneGeometry(.8,.8),haloMat);glow.rotation.x=-Math.PI/2;glow.position.set(x,.016,z);terrace.add(glow);}
-// Dos micrófonos de podcast sobre la mesa
-for (const sx of [-0.35, 0.35]) {
-  const mic = new THREE.Group();
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.32, 8), rimMat);
-  stand.position.y = 0.18;
-  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.09, 8, 24), new THREE.MeshStandardMaterial({ color: 0x777777, map:surfaceTexture("metal"), roughness: 0.65, metalness: 0.45 }));
-  head.position.y = 0.36;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.015, 16), rimMat);
-  mic.add(stand, head, base);for(const yy of [.30,.42]){const ring=new THREE.Mesh(new THREE.TorusGeometry(.037,.003,6,24),rimMat);ring.rotation.x=Math.PI/2;ring.position.y=yy;mic.add(ring);}const cable=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0,.27,0),new THREE.Vector3(.07,.13,0),new THREE.Vector3(.09,.02,.06),new THREE.Vector3(.16,.015,.12)]),12,.004,5,false),rimMat);mic.add(cable);
-  mic.position.set(sx, 0.765, 0);
-  terrace.add(mic);
-}
-
-// Barra lateral: geometría cercana con profundidad real, sin tapar el skyline frontal.
-const bar = new THREE.Group(); bar.position.set(-3.55,0,0); terrace.add(bar);
-const barWood = new THREE.MeshStandardMaterial({color:0x583525,roughness:.65});
-const barTop = new THREE.MeshStandardMaterial({color:0x302725,roughness:.3});
-function barBox(w,h,d,x,y,z,mat) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); bar.add(m); return m;
-}
-barBox(.65,1.03,2.5,0,.515,0,barWood);
-barBox(.85,.08,2.65,0,1.07,0,barTop);
-const strip = new THREE.MeshBasicMaterial({color:0xffbd72});
-barBox(.025,.035,2.45,.43,1.02,0,strip);
-for(let i=0;i<9;i++) {
-  const mat = new THREE.MeshStandardMaterial({color:[0x44674a,0x98602e,0x536b82][i%3],roughness:.25});
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,.23,12),mat);
-  b.position.set(-.15,1.225,-1.05+i*.25); bar.add(b);
-  const n = new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.1,10),mat); n.position.copy(b.position); n.position.y+=.16; bar.add(n);
-}
-const barLight = new THREE.PointLight(0xffbb77,3,4,2); barLight.position.set(.4,1.65,0); bar.add(barLight);
-
-// Plantas en macetas
-function plant(x, z, s = 1) {
-  const g = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * s, 0.2 * s, 0.4 * s, 14), new THREE.MeshStandardMaterial({ color: 0x9a5a3c, roughness: 1 }));
-  pot.position.y = 0.2 * s;
-  g.add(pot);const leafMat=new THREE.MeshStandardMaterial({color:0x32623b,roughness:.68,side:THREE.DoubleSide});const leafGeo=new THREE.SphereGeometry(1,10,6);for(let i=0;i<18;i++){const ang=i*2.39996;const h=.42+(i%5)*.12;const leaf=new THREE.Mesh(leafGeo,leafMat);leaf.scale.set(.095*s,.29*s,.022*s);leaf.position.set(Math.cos(ang)*.19*s,h*s,Math.sin(ang)*.19*s);leaf.rotation.set(Math.sin(ang)*.8,ang,Math.cos(ang)*.8);g.add(leaf);}g.position.set(x,0,z);terrace.add(g);
-}
-plant(-4, -3, 1.2); plant(4, -3, 1); plant(-4, 3, 1.1); plant(4, 3, 1.3); plant(3.8, 0.2, 0.9);
-
-// Guirnaldas de luces cálidas
-const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
-const bulbGeo = new THREE.SphereGeometry(0.045, 8, 6);
-function stringLights(a, b, sag = 0.5, count = 14) {
-  for (let i = 0; i <= count; i++) {
-    const t = i / count;
-    const p = new THREE.Vector3().lerpVectors(a, b, t);
-    p.y -= Math.sin(t * Math.PI) * sag;
-    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-    bulb.position.copy(p); terrace.add(bulb);
+const texLoader = new THREE.TextureLoader();
+const wood = texLoader.load('mesa-nogal.jpg'); wood.colorSpace=THREE.SRGBColorSpace;
+const linen = texLoader.load('sillon-lino.jpg'); linen.colorSpace=THREE.SRGBColorSpace;
+wood.anisotropy = linen.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const woodMat=new THREE.MeshStandardMaterial({color:0xeee2d5,map:wood,roughness:.43,metalness:.02});
+const fabricMat=new THREE.MeshStandardMaterial({color:0xe7d4c1,map:linen,roughness:.94});
+const cushionMat=new THREE.MeshStandardMaterial({color:0xffe8d0,map:linen,roughness:.96});
+const bronze=new THREE.MeshStandardMaterial({color:0x544338,metalness:.72,roughness:.35});
+const black=new THREE.MeshStandardMaterial({color:0x20232a,metalness:.56,roughness:.4});
+const mesh=(geo,mat,parent=terrace)=>{const m=new THREE.Mesh(geo,mat);parent.add(m);return m;};
+const round=(w,h,d,x,y,z,mat,parent=terrace)=>{
+  const r=Math.min(w,h,d)*.22;
+  // Soft ellipsoid upholstery avoids boxy geometry and extra geometry dependencies.
+  const obj=mesh(new THREE.SphereGeometry(1,20,14),mat,parent);
+  obj.scale.set(w*.5,h*.5,d*.5);obj.position.set(x,y,z);return obj;
+};
+// A single round walnut podcast table.
+const table=mesh(new THREE.CylinderGeometry(.64,.64,.060,64),woodMat);
+table.position.set(0,.745,0);
+const foot=mesh(new THREE.CylinderGeometry(.29,.29,.035,32),bronze);foot.position.y=.035;
+const stem=mesh(new THREE.CylinderGeometry(.047,.068,.68,18),bronze);stem.position.y=.38;
+const tableEdge=mesh(new THREE.TorusGeometry(.628,.008,9,64),bronze);
+tableEdge.position.y=.75;tableEdge.rotation.x=Math.PI/2;
+// Two stationary seats; their centers match the headsets' rig origins.
+function seat(sign){
+  const chair=new THREE.Group();chair.position.z=sign*1.10;
+  // Both seats face the center of the table, independent of which user entered the room.
+  chair.rotation.y=sign===1?0:Math.PI;
+  terrace.add(chair);
+  const base=round(.77,.19,.70,0,.38,0,fabricMat,chair);
+  round(.71,.15,.66,0,.51,-.03,cushionMat,chair);
+  const back=round(.79,.64,.16,0,.72,.32,fabricMat,chair);
+  back.rotation.x=.06;
+  round(.65,.43,.08,0,.75,.225,cushionMat,chair);
+  for(const x of [-.355,.355]){
+    round(.13,.23,.67,x,.59,0,fabricMat,chair);
+    const arm=round(.11,.08,.60,x,.72,-.01,cushionMat,chair);
+    for(const dz of [-.24,.24]){
+      const leg=mesh(new THREE.CylinderGeometry(.022,.027,.23,10),black,chair);
+      leg.position.set(x*.70,.14,dz);
+    }
   }
 }
-for (const [x, z] of [[-4.4, -3.4], [4.4, -3.4], [-4.4, 3.4], [4.4, 3.4]]) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 8), rimMat);
-  pole.position.set(x, 1.3, z); terrace.add(pole);
+for (const s of [-1,1]) seat(s);
+// Minimal microphone booms attached to the table, suspended above each speaker.
+const micMat=new THREE.MeshStandardMaterial({color:0x252930,metalness:.68,roughness:.37});
+const grilleMat=new THREE.MeshStandardMaterial({color:0x657078,metalness:.56,roughness:.52});
+function rod(a,b,r,mat=micMat){
+  const d=new THREE.Vector3().subVectors(b,a);const m=mesh(new THREE.CylinderGeometry(r,r,d.length(),12),mat);
+  m.position.copy(a).addScaledVector(d,.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m;
 }
-const P = (x, z) => new THREE.Vector3(x, 2.55, z);
-stringLights(P(-4.4, -3.4), P(4.4, -3.4)); stringLights(P(-4.4, 3.4), P(4.4, 3.4));
-stringLights(P(-4.4, -3.4), P(-4.4, 3.4)); stringLights(P(4.4, -3.4), P(4.4, 3.4));
-stringLights(P(-4.4, -3.4), P(4.4, 3.4), 0.7, 20); stringLights(P(4.4, -3.4), P(-4.4, 3.4), 0.7, 20);
-const warm1 = new THREE.PointLight(0xffc27a, 6, 9, 1.6); warm1.position.set(0, 2.2, 0); scene.add(warm1);
-
-/* ---------- Ambientes (atardecer / noche) ---------- */
-const MOODS = {
-  atardecer: {
-    top: 0x1d2a63, horizon: 0xf08a5d, bottom: 0x2a1d2e, sunCol: 0xffb36b, sunAmt: 1, stars: 0,
-    fog: 0x8a4f5f, fogNear: 60, fogFar: 520, hemi: 0.9, sun: 1.6, win: 0.8, warm: 5,
-  },
-  noche: {
-    top: 0x03060f, horizon: 0x1a2848, bottom: 0x05070e, sunCol: 0x000000, sunAmt: 0, stars: 1,
-    fog: 0x0f1830, fogNear: 50, fogFar: 460, hemi: 0.35, sun: 0.0, win: 1.5, warm: 9,
-  },
-};
-function setMood(name, fromRemote = false) {
-  const m = MOODS[name]; if (!m) return;
-  currentMood = name;
-  const usePano = name === 'noche' && !!panoMesh;
-  sky.visible = !usePano; skyline.visible = !usePano;
-  if (panoMesh) panoMesh.visible = usePano;
-  if (panoVideo) { if (usePano) panoVideo.play().catch(() => {}); else panoVideo.pause(); }
-  $('panoIzq').hidden = $('panoDer').hidden = !usePano;
-  skyMat.uniforms.top.value.set(m.top);
-  skyMat.uniforms.horizon.value.set(m.horizon);
-  skyMat.uniforms.bottom.value.set(m.bottom);
-  skyMat.uniforms.sunCol.value.set(m.sunCol);
-  skyMat.uniforms.sunAmt.value = m.sunAmt;
-  stars.visible = m.stars > 0 && !usePano;
-  scene.fog = new THREE.Fog(m.fog, m.fogNear, m.fogFar);
-  hemi.intensity = usePano ? 0.55 : m.hemi; sun.intensity = m.sun;
-  bldMat.emissiveIntensity = m.win; warm1.intensity = m.warm;
-  if (!fromRemote) send({ t: 'mood', m: name });
+for(const sign of [-1,1]){
+  const a=new THREE.Vector3(.52*sign,.79,.05*sign);
+  const b=new THREE.Vector3(.59*sign,1.48,.34*sign);
+  const c=new THREE.Vector3(.32*sign,1.54,.50*sign);
+  const d=new THREE.Vector3(.32*sign,1.30,.50*sign);
+  rod(a,b,.012);rod(b,c,.011);rod(c,d,.009,bronze);
+  for(const p of [a,b,c]){const j=mesh(new THREE.SphereGeometry(.024,12,10),bronze);j.position.copy(p);}
+  const mic=mesh(new THREE.CapsuleGeometry(.041,.13,8,16),micMat);
+  mic.rotation.x=Math.PI/2;mic.position.copy(d);
+  const grill=mesh(new THREE.CapsuleGeometry(.044,.050,8,16),grilleMat);
+  grill.rotation.x=Math.PI/2;grill.position.copy(d).add(new THREE.Vector3(0,0,-sign*.08));
 }
+const warm1=new THREE.PointLight(0xffbd83,1.7,4,2);warm1.position.set(0,2.0,0);scene.add(warm1);
+// Atmosphere baked in photo: no 3D floor, glass, buildings, traffic cars, lamps, plants or railing.
+// Subtle moving headlights are rendered as a TRANSPARENT image layer on a second sphere.
+const trafficCanvas=document.createElement('canvas');trafficCanvas.width=1024;trafficCanvas.height=512;
+const tg=trafficCanvas.getContext('2d');
+const trafficTex=new THREE.CanvasTexture(trafficCanvas);trafficTex.colorSpace=THREE.SRGBColorSpace;
+const fxGeo=new THREE.SphereGeometry(498,64,40);fxGeo.scale(-1,1,1);
+const fxMat=new THREE.MeshBasicMaterial({map:trafficTex,transparent:true,opacity:.9,
+    blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
+const fxMesh=new THREE.Mesh(fxGeo,fxMat);fxMesh.renderOrder=-1;
+const panTraffic=new THREE.Group();panTraffic.position.y=1.22;panTraffic.add(fxMesh);scene.add(panTraffic);
+panTraffic.visible=false;
+const paths=[
+  {top:[.178,.492],bottom:[.148,.623]},
+  {top:[.824,.485],bottom:[.866,.622]},
+];
+const cars2d=Array.from({length:40},(_,i)=>({
+  path:i%2,phase:((i*0.6180339887499)%1),speed:.045+(i%7)*.009,red:i%5===0,
+}));
+const cityWindows=Array.from({length:32},(_,i)=>({
+  x:(.23+(i*.61803398875)%1*.58)*1024,y:(.422+((i*.327)%1)*.135)*512,
+  phase:i*.73, radius:.45+(i%3)*.25
+}));
+let lastFxFrame=-1;
+function movePanoramaLights(t){
+ if(!panTraffic.visible||Math.floor(t/120)===lastFxFrame)return;
+ lastFxFrame=Math.floor(t/120);
+ tg.clearRect(0,0,1024,512);
+ for(const c of cars2d){
+   const road=paths[c.path],phase=(c.phase+t*.001*c.speed)%1;
+   const x=(road.top[0]+(road.bottom[0]-road.top[0])*phase)*1024;
+   const y=(road.top[1]+(road.bottom[1]-road.top[1])*phase)*512;
+   const radius=.6+phase*1.15;
+   tg.fillStyle=c.red?'rgba(236,67,52,.30)':'rgba(255,221,158,.36)';
+   tg.beginPath();tg.ellipse(x,y,radius*.72,radius*1.7,.2,0,Math.PI*2);tg.fill();
+ }
+ for(const w of cityWindows){
+   const alpha=.04+.035*(1+Math.sin(t*.0013+w.phase));
+   tg.fillStyle=`rgba(253,210,156,${alpha})`;
+   tg.fillRect(w.x,w.y,w.radius,w.radius);
+ }
+ trafficTex.needsUpdate=true;
+}
+function moveTraffic(t){ /* All architectural scenery is already part of the panorama. */ }
+/* ---------- Modo único: terraza nocturna de la imagen 360° ---------- */
+const MOODS={noche:{top:0x080d19,horizon:0x18213a,bottom:0x0a0e18,sunCol:0x000000,sunAmt:0}};
+function setMood(name,fromRemote=false){
+ currentMood='noche';
+ const ready=!!panoMesh;
+ sky.visible=!ready;
+ skyMat.uniforms.top.value.set(0x050b1e);skyMat.uniforms.horizon.value.set(0x192542);skyMat.uniforms.bottom.value.set(0x0d1020);
+ skylineFallback();
+ if(panoMesh)panoMesh.visible=true;
+ panTraffic.visible=ready;
+ stars.visible=false;
+ scene.fog=null;
+ hemi.intensity=.72;sun.intensity=0;warm1.intensity=1.7;
+ $('panoIzq').hidden=$('panoDer').hidden=!ready;
+ if(!fromRemote)send({t:'mood',m:'noche'});
+}
+function skylineFallback(){ /* No buildings are generated in 3D. */ }
 
 /* ---------- Avatares ---------- */
 function makeAvatar(color) {
@@ -466,10 +308,14 @@ const ctrls = [0, 1].map((i) => {
 });
 
 // Botón físico sobre la mesa, ambos lo ven
-const recBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.035, 32),
-  new THREE.MeshStandardMaterial({ color: 0xcc2233, emissive: 0x330005, roughness: 0.4 }));
-recBtn.position.set(0, 0.78, 0.0);
+const recBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 40),
+  new THREE.MeshStandardMaterial({ color: 0xd92d44, emissive: 0x42000a, roughness: 0.3, metalness:.08 }));
+recBtn.position.set(0, 0.805, 0.0);
 terrace.add(recBtn);
+const recHalo = new THREE.Mesh(new THREE.TorusGeometry(0.19,0.016,10,40), new THREE.MeshBasicMaterial({color:0xffcf88,transparent:true,opacity:.85}));
+recHalo.rotation.x = Math.PI/2; recHalo.position.copy(recBtn.position); recHalo.position.y += .006; terrace.add(recHalo);
+const recHit = new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.29,0.20,24), new THREE.MeshBasicMaterial({transparent:true,opacity:0}));
+recHit.position.copy(recBtn.position); recHit.position.y += .03; terrace.add(recHit);
 
 // Cartel de estado (canvas) frente al botón
 const boardCanvas = document.createElement('canvas');
@@ -490,7 +336,7 @@ function drawBoard(text, rec) {
   g.fillText(text, 256, 68, 490);
   boardTex.needsUpdate = true;
 }
-drawBoard('Esperando a la otra persona…', false);
+drawBoard('Pulsa REC o abre MENÚ', false);
 
 /* ---------- Red: PeerJS (datos + voz) ---------- */
 let peer = null, conn = null, call = null;
@@ -527,7 +373,7 @@ async function enterVR(solo = false) {
   try {
     if (solo) {
       placeRig('host'); setMood('noche', true); remote.visible = false;
-      drawBoard('Modo individual', false);
+      drawBoard(localStream?'Modo individual · REC disponible':'Activa el micrófono fuera de VR', false);
     }
     // Solicitud directa desde el gesto del usuario, sin esperar comprobaciones previas.
     const session = await navigator.xr.requestSession('immersive-vr', ...(wantHands ? [{optionalFeatures:['hand-tracking']}] : [])).catch(e => { throw new Error('Paso 1 (requestSession): ' + e.name + ' — ' + e.message); });
@@ -537,7 +383,7 @@ async function enterVR(solo = false) {
       const base = renderer.xr.getReferenceSpace();
       renderer.xr.setReferenceSpace(base.getOffsetReferenceSpace(new XRRigidTransform({ x: 0, y: -1.2, z: 0 })));
     } catch (e) { await session.end().catch(() => {}); throw new Error('Paso 2 (Three.js / espacio local): ' + e.name + ' — ' + e.message); }
-    setEstado(solo ? 'Modo individual activo, sin grabación.' : 'VR activo.');
+    setEstado(solo ? (localStream?'Modo individual. REC disponible con tu micrófono.':'Modo individual. Para grabar sal de VR y activa el micrófono.') : 'VR activo.');
   } catch (e) { setEstado('No se pudo entrar en VR: ' + e.name + ' — ' + e.message, true); }
   finally { xrBusy = false; }
 }
@@ -546,6 +392,10 @@ vrButton.textContent = 'Entrar en VR (sala)';
 vrButton.onclick = () => enterVR(false);
 $('vrslot').appendChild(vrButton);
 $('handsVR').onclick=()=>{wantHands=true;enterVR(false).finally(()=>wantHands=false);};
+$('btnActivarMicro').onclick = async () => {
+  try { await getMic(); maybeStartSession(); $('btnActivarMicro').textContent='✓ Micrófono activado'; $('btnActivarMicro').disabled=true; }
+  catch(e) { setEstado('No se pudo activar el micrófono: ' + (e.message||e),true); }
+};
 $('btnPrueba').onclick = () => {
   if (peer || conn) return setEstado('Ya hay una sala abierta. Recarga para probar individualmente.', true);
   enterVR(true);
@@ -564,6 +414,7 @@ function loadPeer() {
   return peerLoading;
 }
 function showRoom() {
+  document.querySelector('.soloStart').hidden=true;
   $('lobby').hidden = true; $('sala').hidden = false; $('intro').hidden = true;
   $('btnPrueba').hidden = true;
 }
@@ -604,6 +455,7 @@ function wireCall(c) {
 // Quien abre el enlace sin «?sala=» es el anfitrión: su navegador es quien abre la sala
 // y genera el enlace de invitación. Quien abre el enlace de invitación entra directo.
 if (salaParam) {
+  document.querySelector('.soloStart').hidden=true;
   $('btnCrear').hidden = true;
   $('inpCodigo').value = salaParam; $('inpCodigo').hidden = true;
   $('btnUnir').textContent = 'Unirme a la sesión';
@@ -616,6 +468,7 @@ $('btnCrear').onclick = async () => {
   try { await loadPeer(); } catch(e) { return setEstado(e.message, true); }
   if (peer) peer.destroy();
   const code = newCode();
+  document.querySelector('.soloStart').hidden=true;
   placeRig('host');
   peer = new Peer(ID_PREFIX + code);
   peer.on('open', () => {
@@ -714,19 +567,20 @@ function pickMime() {
   return '';
 }
 function maybeStartSession() {
-  if (rec.on || !connOpen || !remoteStream || !localStream) return;
+  if (rec.on || !localStream) return;
   $('btnInicio').disabled = false;
-  drawBoard('Listos · pulsa REC', false);
-  setEstado('Voz conectada. Podéis iniciar la grabación.');
+  drawBoard(remoteStream ? 'Listos · pulsa REC' : 'REC de prueba local', false);
+  setEstado(remoteStream ? 'Voz conectada. Podéis iniciar la grabación.' : 'Micrófono listo. Puedes grabar una prueba local.');
 }
 function startRec() {
-  if (rec.on || rec.saving || !connOpen || !remoteStream || !localStream) return;
+  if (rec.on || rec.saving || !localStream) return;
   if (!window.MediaRecorder) return setEstado('Grabación no soportada.', true);
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => setEstado('No se pudo activar el audio.', true));
   const dest = audioCtx.createMediaStreamDestination();
   const srcL = audioCtx.createMediaStreamSource(localStream); srcL.connect(dest);
-  const srcR = audioCtx.createMediaStreamSource(remoteStream); srcR.connect(dest);
-  rec.nodes = [srcL, srcR]; rec.chunks = [];
+  const nodes = [srcL];
+  if (remoteStream) { const srcR = audioCtx.createMediaStreamSource(remoteStream); srcR.connect(dest); nodes.push(srcR); }
+  rec.nodes = nodes; rec.chunks = [];
   const mime = pickMime();
   try { rec.mr = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined); } catch(e) { rec.nodes.forEach(n=>n.disconnect()); return setEstado('Error de grabación: '+e.message,true); }
   rec.mr.ondataavailable = (e) => e.data.size && rec.chunks.push(e.data);
@@ -735,13 +589,15 @@ function startRec() {
     const type = rec.mr.mimeType || 'audio/webm';
     const ext = type.includes('ogg') ? 'ogg' : 'webm';
     const d = { name: `podcast-${stamp}.${ext}`, url: URL.createObjectURL(new Blob(rec.chunks, { type })) };
-    downloads.push(d); renderDownloads(); rec.saving = false; $('btnInicio').disabled = !connOpen || !remoteStream; 
+    downloads.push(d); renderDownloads(); rec.saving = false; $('btnInicio').disabled = !localStream; 
     if (!renderer.xr.isPresenting) { const a = document.createElement('a'); a.href = d.url; a.download = d.name; a.click(); }
   };
   try { rec.mr.start(1000); } catch(e) { rec.nodes.forEach(n=>n.disconnect()); return setEstado('No se pudo grabar: '+e.message,true); }
   rec.on = true; rec.t0 = performance.now(); rec.linkedVideo=$('autoVideo').checked&&!videoRec;if(rec.linkedVideo)startVideo();
   $('btnFin').disabled = false; $('btnInicio').disabled = true;
   recBtn.material.emissive.set(0xff1133);
+  drawBoard(remoteStream ? 'Grabando podcast…' : 'Grabando prueba local…', true);
+  setEstado(remoteStream ? 'Grabando audio de la sala.' : 'Grabando prueba local.');
 }
 function endSession() {
   if (!rec.on) return;
@@ -750,7 +606,7 @@ function endSession() {
   rec.nodes.forEach((n) => { try { n.disconnect(); } catch {} });
   $('btnFin').disabled = true;
   recBtn.material.emissive.set(0x330005);
-  drawBoard('Sesión guardada · sal de VR para descargarla', false);
+  drawBoard('Toma guardada · descarga al salir de VR', false);
 }
 function renderDownloads() {
   const box = $('descargas');
@@ -761,7 +617,11 @@ function renderDownloads() {
     box.appendChild(a);
   }
 }
-function toggleRec() { if (!rec.on && (!connOpen || !remoteStream || !localStream)) { drawBoard('Conecta al invitado para grabar',false); menuNotice='Conecta al invitado para grabar'; refreshMenu(); return; } if (rec.on) { endSession(); send({t:'rec-stop'}); } else if (!rec.saving && connOpen && remoteStream) { startRec(); if(rec.on) send({t:'rec-start'}); } }
+function toggleRec() {
+  if (!localStream) { drawBoard('Activa el micro en la web', false); menuNotice='Activa el micro en la web'; setEstado('Activa primero el micrófono en el menú web.',true); refreshMenu(); return; }
+  if (rec.on) { endSession(); if(remoteStream) send({t:'rec-stop'}); }
+  else if (!rec.saving) { startRec(); if(rec.on && remoteStream) send({t:'rec-start'}); }
+}
 $('btnInicio').onclick = toggleRec;
 $('btnFin').onclick = toggleRec;
 const jointNames=['wrist',...['thumb','index-finger','middle-finger','ring-finger','pinky-finger'].flatMap(f=> (f==='thumb'?['metacarpal','phalanx-proximal','phalanx-distal','tip']:['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip']).map(n=>f+'-'+n))];
@@ -772,10 +632,11 @@ const ownFingers=hands.map(()=>fingerMeshes(rig));
 function drawFingers(meshes,data){meshes.forEach((m,i)=>{const j=data?.[i];m.visible=!!j;if(j){m.position.set(...j.slice(0,3));m.scale.setScalar(j[3]);}});}
 function updateFingers(avatar,data){if(!avatar.userData.fingers)avatar.userData.fingers=[fingerMeshes(avatar),fingerMeshes(avatar)];avatar.userData.fingers.forEach((m,i)=>drawFingers(m,data?.[i]));if(data?.[0])avatar.userData.hA.visible=false;if(data?.[1])avatar.userData.hB.visible=false;}
 const pinched=[false,false];
-function trackHands(pose){ownFingers.forEach((m,i)=>{drawFingers(m,pose.fingers[i]);const h=hands[i],a=h.joints['thumb-tip'],b=h.joints['index-finger-tip'];if(!pose.fingers[i]||!a?.visible||!b?.visible){pinched[i]=false;return;}const pinch=a.position.distanceTo(b.position)<.025;if(pinch&&!pinched[i]){const pos=b.getWorldPosition(new THREE.Vector3());if(pos.distanceTo(recBtn.getWorldPosition(new THREE.Vector3()))<.14&&performance.now()-lastAction>350){lastAction=performance.now();toggleRec();}}pinched[i]=pinch;});}
+let touchedRec=[false,false];
+function trackHands(pose){ownFingers.forEach((m,i)=>{drawFingers(m,pose.fingers[i]);const h=hands[i],a=h.joints['thumb-tip'],b=h.joints['index-finger-tip'];if(!pose.fingers[i]||!a?.visible||!b?.visible){pinched[i]=false;return;}const pinch=a.position.distanceTo(b.position)<.025;if(pinch&&!pinched[i]){const pos=b.getWorldPosition(new THREE.Vector3());if(pos.distanceTo(recHit.getWorldPosition(new THREE.Vector3()))<.28&&performance.now()-lastAction>350){lastAction=performance.now();toggleRec();}}pinched[i]=pinch;});}
 const ray = new THREE.Raycaster();
 // Panel anclado al asiento, no a la cabeza; se excluye de la cámara de producción.
-const menu=new THREE.Group();rig.add(menu);menu.position.set(.43,1.24,-.85);menu.rotation.y=-.16;menu.visible=false;
+const menu=new THREE.Group();rig.add(menu);menu.position.set(.37,1.38,-.8);menu.rotation.y=-.16;menu.visible=false;
 const menuCanvas=document.createElement('canvas');menuCanvas.width=768;menuCanvas.height=768;
 const menuTex=new THREE.CanvasTexture(menuCanvas);menuTex.colorSpace=THREE.SRGBColorSpace;
 const menuFace=new THREE.Mesh(new THREE.PlaneGeometry(.66,.66),new THREE.MeshBasicMaterial({map:menuTex,transparent:true,depthTest:false}));menuFace.renderOrder=20;menu.add(menuFace);
@@ -784,15 +645,64 @@ const menuRows=[['record',180],['video',282],['close',384],['exit',486]];
 function refreshMenu(){const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);g.fillStyle='#171c23';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();g.strokeStyle='#9b8060';g.lineWidth=2;g.stroke();g.fillStyle='#e9c28b';g.font='bold 24px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',48,52);g.fillStyle='#f6f3ed';g.font='bold 44px sans-serif';g.fillText('Terraza NY',48,105);g.font='26px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';g.fillText(rec.on?'● Audio grabando':videoRec?'● Vídeo grabando':'Sin grabación',48,147);const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo','Volver a la terraza','Salir de VR'];menuRows.forEach(([key,y],i)=>{g.fillStyle=i===0?(rec.on?'#842d3a':'#493b2c'):'#292f38';g.beginPath();g.roundRect(40,y,688,82,16);g.fill();g.fillStyle='#f6f3ed';g.font='bold 32px sans-serif';g.fillText(labels[i],68,y+51);});g.fillStyle='#e9c28b';g.font='25px sans-serif';g.fillText(menuNotice||'Gatillo o pinza para seleccionar',40,640,688);g.fillStyle='#b6bec8';g.font='23px sans-serif';g.fillText('Salir de VR no cierra la sala.',40,690);menuTex.needsUpdate=true;}
 const menuButtonCanvas=document.createElement('canvas');menuButtonCanvas.width=512;menuButtonCanvas.height=128;{const g=menuButtonCanvas.getContext('2d');g.fillStyle='#14263b';g.beginPath();g.roundRect(3,3,506,122,28);g.fill();g.fillStyle='#ffe1b5';g.font='bold 48px sans-serif';g.textAlign='center';g.fillText('☰  MENÚ',256,82);}
 const menuButtonTex=new THREE.CanvasTexture(menuButtonCanvas);menuButtonTex.colorSpace=THREE.SRGBColorSpace;
-const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.27,.068),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));rig.add(menuButton);menuButton.position.set(.34,.98,-.72);menuButton.visible=false;
+const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));rig.add(menuButton);menuButton.position.set(.37,1.08,-.66);menuButton.visible=false;
 function toggleMenu(){menu.visible=!menu.visible;menuNotice='';refreshMenu();}
-function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: conecta el audio de la sala';}}if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
+function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
 let lastAction=0;
-function activateRay(){if(performance.now()-lastAction<350)return;scene.updateMatrixWorld(true);const targets=menu.visible?[menuFace,menuButton]:[menuButton,recBtn];const hit=ray.intersectObjects(targets.filter(o=>o.visible),false)[0];if(!hit)return;lastAction=performance.now();if(hit.object===menuButton)toggleMenu();else if(hit.object===recBtn)toggleRec();else{const y=(1-hit.uv.y)*768;const row=menuRows.find(r=>y>=r[1]&&y<=r[1]+82);if(row)menuAction(row[0]);}}
+function activateRay(){if(performance.now()-lastAction<350)return;scene.updateMatrixWorld(true);const targets=menu.visible?[menuFace,menuButton]:[menuButton,recHit];const hit=ray.intersectObjects(targets.filter(o=>o.visible),false)[0];if(!hit)return;lastAction=performance.now();if(hit.object===menuButton)toggleMenu();else if(hit.object===recHit)toggleRec();else{const y=(1-hit.uv.y)*768;const row=menuRows.find(r=>y>=r[1]&&y<=r[1]+82);if(row)menuAction(row[0]);}}
 for(const c of ctrls)c.addEventListener('select',()=>{c.updateWorldMatrix(true,false);ray.ray.origin.setFromMatrixPosition(c.matrixWorld);ray.ray.direction.set(0,0,-1).transformDirection(c.matrixWorld);activateRay();});
+// Pruebas desde el ordenador: clic sobre el REC y arrastre para girar la vista.
+// Sólo el canvas recibe estas acciones; los botones HTML conservan sus eventos.
+const desktopPointer={down:false,x:0,y:0,moved:false};
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(renderer.xr.isPresenting||director||e.button!==0)return;
+ desktopPointer.down=true;desktopPointer.x=e.clientX;desktopPointer.y=e.clientY;desktopPointer.moved=false;
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!desktopPointer.down||renderer.xr.isPresenting||director)return;
+ const dx=e.clientX-desktopPointer.x,dy=e.clientY-desktopPointer.y;
+ if(Math.abs(dx)+Math.abs(dy)>3)desktopPointer.moved=true;
+ if(desktopPointer.moved){rig.rotation.y-=dx*.003;camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-dy*.0025,-.5,.5);}
+ desktopPointer.x=e.clientX;desktopPointer.y=e.clientY;
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(renderer.xr.isPresenting||director)return;
+ const clicked=desktopPointer.down&&!desktopPointer.moved;desktopPointer.down=false;
+ if(!clicked)return;
+ const r=renderer.domElement.getBoundingClientRect();
+ const mouse=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+ scene.updateMatrixWorld(true);ray.setFromCamera(mouse,camera);
+ if(ray.intersectObject(recHit,false).length)toggleRec();
+});
+renderer.domElement.addEventListener('pointercancel',()=>{desktopPointer.down=false;});
 renderer.xr.addEventListener('sessionstart',()=>{menuButton.visible=true;menu.visible=false;});renderer.xr.addEventListener('sessionend',()=>{menuButton.visible=false;menu.visible=false;});
 let shortcutDown=false;
-function updateMenu(){const session=renderer.xr.getSession();if(!session)return;const left=[...session.inputSources].find(i=>i.handedness==='left'&&i.gamepad);const down=!!left?.gamepad?.buttons[4]?.pressed;if(down&&!shortcutDown)toggleMenu();shortcutDown=down;const stamp=String(rec.on)+String(!!videoRec);if(menu.visible&&stamp!==menuStamp){menuStamp=stamp;refreshMenu();}}
+function updateMenu(){const session=renderer.xr.getSession();if(!session)return;
+  // Resalta el botón cuando el rayo está sobre una acción. Sin tocar la cámara.
+  scene.updateMatrixWorld(true);
+  let hoveringRec=false;
+  for(const c of ctrls){
+    if(!c.visible) continue;
+    c.updateWorldMatrix(true,false);
+    ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    ray.ray.direction.set(0,0,-1).transformDirection(c.matrixWorld);
+    if(!menu.visible && ray.intersectObject(recHit,false).length)hoveringRec=true;
+  }
+  // Contacto con el botón: cuando el mando toca físicamente la zona roja se activa una sola vez.
+  for(let i=0;i<ctrls.length;i++){
+    const c=ctrls[i], grip=new THREE.Vector3();c.getWorldPosition(grip);
+    const close=c.visible&&grip.distanceTo(recHit.getWorldPosition(new THREE.Vector3()))<.21;
+    const input=[...session.inputSources].find(x=>x.targetRayMode==='tracked-pointer' && x.handedness===(i===0?'left':'right'));
+    // El gatillo sigue siendo el método principal; el mero acercamiento no graba sin querer.
+    const pressed=!!input?.gamepad?.buttons[0]?.pressed;
+    if(close&&pressed&&!touchedRec[i]&&!menu.visible&&performance.now()-lastAction>600){
+      lastAction=performance.now();toggleRec();
+    }
+    touchedRec[i]=close&&pressed;
+  }
+  recHalo.material.opacity=hoveringRec?1:.76;
+  recHalo.scale.setScalar(hoveringRec?1.2:1);
+const left=[...session.inputSources].find(i=>i.handedness==='left'&&i.gamepad);const down=!!left?.gamepad?.buttons[4]?.pressed;if(down&&!shortcutDown)toggleMenu();shortcutDown=down;const stamp=String(rec.on)+String(!!videoRec);if(menu.visible&&stamp!==menuStamp){menuStamp=stamp;refreshMenu();}}
 $('moodAtardecer').onclick = () => setMood('atardecer');
 $('moodNoche').onclick = () => setMood('noche');
 $('panoIzq').onclick = () => setPanoYaw(panoYaw - 15);
@@ -804,7 +714,7 @@ let lastUiStatus=0;
 let videoRec=null, captureRenderer=null, videoNodes=[], videoTracks=[], videoChunks=[], lastVideo=0, observerMix=null;
 function mixedAudio(streams){const dest=audioCtx.createMediaStreamDestination();const nodes=streams.filter(Boolean).map(s=>{const n=audioCtx.createMediaStreamSource(s);const gain=audioCtx.createGain();gain.gain.value=.7;n.connect(gain).connect(dest);return n;});return {dest,nodes};}
 async function connectDirector(){if(peer)return;await loadPeer();audioCtx=new AudioContext();await audioCtx.resume();peer=new Peer();peer.on('open',()=>{observerConn=peer.connect(ID_PREFIX+salaParam,{reliable:true,metadata:{director:true}});observerConn.on('open',()=>setEstado('Realización conectada; esperando voces.'));observerConn.on('data',d=>{if(d.t==='pose'){const av=d.role==='host'?localAvatar:remote;av.visible=true;applyRemotePose(d,av,d.role);}else onData(d);});observerConn.on('close',()=>{stopVideo();setEstado('Sala cerrada.',true);});});peer.on('call',c=>{if(c.peer!==ID_PREFIX+salaParam){c.close();return;}c.answer();c.on('stream',s=>{remoteStream=s;remoteAudioEl.srcObject=s;remoteAudioEl.play().catch(()=>{});setEstado('Realización: audio recibido.');});});peer.on('error',e=>setEstado(e.message,true));}
-function startVideo(){if(videoRec)return;try{if(!audioCtx||!remoteStream)throw Error('Espera a que llegue el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.outputColorSpace=renderer.outputColorSpace;captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'}))});renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;$('videoStop').disabled=true;};videoRec.start(1000);$('videoStart').disabled=true;$('videoStop').disabled=false;setEstado('Grabando vídeo.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
+function startVideo(){if(videoRec)return;try{if(!audioCtx||(!remoteStream&&!localStream))throw Error('Activa el micrófono o conecta el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.outputColorSpace=renderer.outputColorSpace;captureRenderer.toneMapping=renderer.toneMapping;captureRenderer.toneMappingExposure=renderer.toneMappingExposure;captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'}))});renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;$('videoStop').disabled=true;};videoRec.start(1000);$('videoStart').disabled=true;$('videoStop').disabled=false;setEstado('Grabando vídeo.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
 function stopVideo(){if(videoRec?.state==='recording'){videoRec.stop();$('videoStop').disabled=true;}}
 $('videoStart').onclick=startVideo;$('videoStop').onclick=stopVideo;
 if(director){$('cameraSelect').querySelector('[value="3"]').disabled=true;$('lobby').hidden=true;$('btnPrueba').hidden=true;$('vrslot').hidden=true;$('handsVR').hidden=true;$('directorConnect').hidden=false;$('directorConnect').onclick=()=>connectDirector().catch(e=>setEstado(e.message,true));}
@@ -813,7 +723,7 @@ let lastBoard = 0;
 setMood('noche');
 renderer.setAnimationLoop((time) => {
   const now = performance.now();
-  moveTraffic(time);updateMenu();autoCamera(now);if(now-lastUiStatus>500){lastUiStatus=now;const sec=rec.on?Math.floor((performance.now()-rec.t0)/1000):0;const label=rec.on?'● Audio '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'):rec.saving?'Guardando audio…':'Sin grabación de audio';$('recordStatus').textContent=label+(videoRec?' · Vídeo activo':'');}
+  moveTraffic(time);movePanoramaLights(time);updateMenu();autoCamera(now);if(now-lastUiStatus>500){lastUiStatus=now;const sec=rec.on?Math.floor((performance.now()-rec.t0)/1000):0;const label=rec.on?'● Audio '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'):rec.saving?'Guardando audio…':'Sin grabación de audio';$('recordStatus').textContent=label+(videoRec?' · Vídeo activo':'');}
   if(!director){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
   if(!director && myRole==='host' && observers.size && remoteStream && localStream && !observerCall){const c=[...observers].find(c=>c.open);if(c){observerMix=mixedAudio([localStream,remoteStream]);observerCall=peer.call(c.peer,observerMix.dest.stream);observerCall?.on('close',()=>{observerCall=null;observerMix.nodes.forEach(n=>n.disconnect());});}}
   if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();const mv=menu.visible,bv=menuButton.visible,cv=ctrls.map(c=>c.visible),fv=ownFingers.flat().map(m=>m.visible);menu.visible=false;menuButton.visible=false;ctrls.forEach(c=>c.visible=false);ownFingers.flat().forEach(m=>m.visible=false);captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);menu.visible=mv;menuButton.visible=bv;ctrls.forEach((c,i)=>c.visible=cv[i]);ownFingers.flat().forEach((m,i)=>m.visible=fv[i]);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director)localAvatar.visible=false;}
@@ -822,9 +732,9 @@ renderer.setAnimationLoop((time) => {
     const s = Math.floor((now - rec.t0) / 1000);
     drawBoard(`● GRABANDO  ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true);
   }
-  recBtn.scale.y = rec.on ? 0.6 : 1;
+  recBtn.scale.y = rec.on ? 0.72 : 1; recHalo.scale.setScalar(rec.on ? 1.08 + Math.sin(now*.01)*.04 : recHalo.material.opacity>.9?1.2:1);
   renderer.render(scene, director?studioCam:camera);
 });
 
-$('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = false;
-setEstado('Terraza lista. Pulsa Probar terraza sin compañero para entrar directamente.');
+$('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
+setEstado('Terraza lista. Si quieres probar solo: activa el micrófono y entra en VR.');
