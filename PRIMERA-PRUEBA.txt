@@ -1,1 +1,0 @@
-Versión 0.8: abrir index.html en GitHub Pages. Consultar LEEME.md.

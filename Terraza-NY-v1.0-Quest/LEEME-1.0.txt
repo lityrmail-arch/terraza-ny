@@ -1,8 +1,0 @@
-TERRAZA NY 1.0 — PROTOTIPO EXPERIMENTAL
-Subir el contenido del ZIP a la raíz del repositorio existente. Esperar GitHub Pages.
-1. Probar VR normal (sin opciones) y luego el botón VR con manos. Activar seguimiento de manos en Quest. Para REC acercar pulgar e índice al botón de mesa. Mandos siguen disponibles.
-2. Crear sala, copiar enlace del invitado y enlace de realización. Abrir invitado en segunda Quest. Abrir realización en PC y pulsar Conectar realización. El PC no pide micrófono. El anfitrión reenvía poses y mezcla de voces.
-3. Seleccionar cámara y grabar vídeo en PC. Detener y descargar WebM. En Quest activar la casilla de vídeo antes de entrar para que REC inicie audio y vídeo. Comenzar con 720p. El plano subjetivo es alternativo al plano externo, no simultáneo. Salir de VR para descargar. No cerrar pestaña antes de guardar.
-4. Si el vídeo ralentiza el casco, desactivar casilla y usar PC. La grabación de audio original permanece.
-Limitaciones: no probado en hardware ni red real; avatares y manos son geometría simplificada, no fotorrealistas. No hay TURN dedicado, autenticación fuerte, pistas separadas ni realización automática. Archivos en memoria hasta descarga; no apto aún para sesiones largas. Dependencias CDN y señalización PeerJS externa. Panorama previo, no nuevo 360. No APK compilado.
-Futuro: escenarios intercambiables, modelos GLTF, manos con malla, grabación persistente, pistas separadas, realización automática.

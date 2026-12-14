@@ -1,7 +1,0 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnóstico XR 0.5</title><body style="background:#151827;color:white;font:18px system-ui;padding:20px"><h1>Diagnóstico WebXR 0.5</h1><p>Abre esta página directamente en Meta Quest Browser, no dentro de otra página.</p><button id="a">A: VR sin opciones</button> <button id="b">B: VR con listas vacías</button><pre id="log" style="white-space:pre-wrap"></pre><a href="index.html" style="color:orange">Volver a Terraza</a><script>
-const log = s => document.getElementById('log').textContent += s+'\n';
-log('HTTPS: '+isSecureContext+' | Página principal: '+(self===top));log('WebXR: '+!!navigator.xr);log('Navegador: '+navigator.userAgent);
-if(navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(v=>log('immersive-vr disponible: '+v)).catch(e=>log(e.name+': '+e.message));
-async function test(mode){let session;try{log('Prueba '+mode+' iniciada');session=await (mode==='A'?navigator.xr.requestSession('immersive-vr'):navigator.xr.requestSession('immersive-vr',{requiredFeatures:[],optionalFeatures:[]}));log('Solicitud aceptada');const ref=await session.requestReferenceSpace('local');log('Espacio local aceptado');}catch(e){log(e.name+': '+e.message);}finally{if(session) await session.end().catch(e=>log(e.message));}}
-document.getElementById('a').onclick=()=>test('A');document.getElementById('b').onclick=()=>test('B');
-</script></body></html>
