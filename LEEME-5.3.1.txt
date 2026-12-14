@@ -1,0 +1,22 @@
+TERRAZA NY 5.3.1 — RUTAS PLANAS (14/12/2026)
+
+INSTALACIÓN
+1. Descomprime este ZIP. NO subas el ZIP sin descomprimir.
+2. Abre https://github.com/lityrmail-arch/terraza-ny y entra en la raíz del repositorio (la misma carpeta donde está index.html).
+3. Add file > Upload files. Selecciona los archivos sueltos; no arrastres una carpeta contenedora. Sube todos los archivos de este paquete. Si prefieres dos tandas, primero sube todos menos index.html; después index.html. Commit changes en cada tanda. No borres las carpetas antiguas.
+4. Cuando GitHub Pages termine la publicación, abre https://lityrmail-arch.github.io/terraza-ny/vr-verificar.html?revision=531 para comprobar la disponibilidad de los archivos.
+5. Abre https://lityrmail-arch.github.io/terraza-ny/?revision=531 y pulsa Preparar estudio.
+
+NOVEDADES
+- Ninguna dependencia local de las carpetas ambientes, Brooklyn, app, recursos o herramientas. Todos los archivos de ejecución van en la raíz.
+- 110 texturas originales agrupadas en dos archivos BIN sin pérdida; el cielo, panorama y otros recursos están en archivos planos. Los siete GLB se conservan byte a byte.
+- Se mantienen el motor Three.js r160, la escena 5.3, el sistema de sala/PeerJS y los enlaces de invitación. Los modelos GLB siguen cargándose en segundo plano.
+- Verificador independiente de rutas, tipos MIME de scripts y tamaño de archivos binarios cuando el servidor proporciona Content-Length. Los errores de arranque indican la URL exacta.
+- Los paquetes de texturas se descargan al preparar Brooklyn y pueden tardar según la conexión. La alternativa A puede cargarse sin ellos.
+
+VALIDACIÓN LOCAL
+- 37 rutas verificadas con servidor HTTP local bajo /terraza-ny/. 13 módulos de arranque de B y 6 de A. Simulación de errores HTTP 404, HTML incorrecto y paquete de tamaño erróneo.
+- 110 imágenes decodificadas y comparadas con la 5.3, 7 GLB descargados en servidor local y validados.
+- Prueba de construcción de escena con una API Three.js simulada: 120 edificios, 28 vehículos, 32 peatones, sustitución GLB y variantes nocturnas.
+- Redirección antigua conserva sala, modo, revisión y fragmento.
+- No se verificó el render real: Chromium bloqueó la navegación local por política del entorno. No se pudo acceder a la publicación real en GitHub Pages. Pendiente: render, rendimiento en Meta Quest y llamada real entre dos usuarios.
