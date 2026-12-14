@@ -1,0 +1,7 @@
+PRUEBA RECOMENDADA — 2.9
+1. Reemplaza TODOS los archivos del sitio, incluyendo main.js, index.html y sw.js.
+2. Abre la URL con ?revision=29.
+3. Debes ver el texto "Motor 2.9 iniciado correctamente".
+4. Pulsa "Entrar solo en VR" y comprueba que la terraza se dibuja.
+5. Solo después prueba Ciudad 3D y la grabación.
+Si vuelve a fallar, envía el texto EXACTO del aviso bajo el selector de ambiente.

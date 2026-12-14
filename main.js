@@ -7,10 +7,10 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.8';
+const VERSION = '2.9';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=28';
-const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=28';
+const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=29';
+const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=29';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -126,7 +126,7 @@ function installPano(tex) {
   stars.visible=false;
   $('moodNoche').textContent='Terraza · Noche 360°';
   const mark=$('panoEstado');
-  if(mark){mark.textContent='✓ Panorama listo · '+tex.image.width+' × '+tex.image.height+' · v2.8';mark.classList.add('ready');}
+  if(mark){mark.textContent='✓ Panorama listo · '+tex.image.width+' × '+tex.image.height+' · v2.9';mark.classList.add('ready');}
   setMood(currentMood,true);
   setEstado('Ambiente '+(worldMode==='city3d'?'Ciudad 3D':'Híbrido')+' preparado. Puedes entrar en VR.');
 }
@@ -307,7 +307,7 @@ function applyWorldMode(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=28').then(mod=>{
+  cityLoading = import('./city-world.js?v=29').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -778,6 +778,8 @@ const menu=new THREE.Group();rig.add(menu);menu.position.set(.68,1.24,-.36);menu
 const menuCanvas=document.createElement('canvas');menuCanvas.width=768;menuCanvas.height=768;
 const menuTex=new THREE.CanvasTexture(menuCanvas);menuTex.colorSpace=THREE.SRGBColorSpace;
 const menuFace=new THREE.Mesh(new THREE.PlaneGeometry(.66,.66),new THREE.MeshBasicMaterial({map:menuTex,transparent:true,depthTest:false}));menuFace.renderOrder=20;menu.add(menuFace);
+// El estado de vídeo debe existir ANTES de dibujar el menú inicial.
+let videoRec=null, captureRenderer=null, videoNodes=[], videoTracks=[], videoChunks=[], lastVideo=0, observerMix=null;
 let menuNotice='',menuStamp='';
 const menuRows=[['record',172],['video',264],['world',356],['close',448],['exit',540]];
 function refreshMenu(){const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);g.fillStyle='#171c23';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();g.strokeStyle='#9b8060';g.lineWidth=2;g.stroke();g.fillStyle='#e9c28b';g.font='bold 24px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',48,52);g.fillStyle='#f6f3ed';g.font='bold 44px sans-serif';g.fillText('Terraza NY',48,105);g.font='26px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';g.fillText(rec.on?'● Audio grabando':videoRec?'● Vídeo grabando':'Sin grabación',48,147);const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo',worldMode==='hybrid'?'Cambiar a Ciudad 3D':'Cambiar a Híbrido','Volver a la terraza','Salir de VR'];menuRows.forEach(([key,y],i)=>{g.fillStyle=i===0?(rec.on?'#842d3a':'#493b2c'):'#292f38';g.beginPath();g.roundRect(40,y,688,75,16);g.fill();g.fillStyle='#f6f3ed';g.font='bold 32px sans-serif';g.fillText(labels[i],68,y+48);});g.fillStyle='#e9c28b';g.font='25px sans-serif';g.fillText(menuNotice||'A: REC  ·  X: MENÚ  ·  gatillo: elegir',40,665,688);g.fillStyle='#b6bec8';g.font='23px sans-serif';g.fillText('Ambiente: '+(worldMode==='hybrid'?'HÍBRIDO':'CIUDAD 3D'),40,714);menuTex.needsUpdate=true;}
@@ -899,7 +901,7 @@ addEventListener('beforeunload', (e) => { if (rec.on || rec.saving || videoRec) 
 
 /* ---------- Realización y vídeo experimental ---------- */
 let lastUiStatus=0;
-let videoRec=null, captureRenderer=null, videoNodes=[], videoTracks=[], videoChunks=[], lastVideo=0, observerMix=null;
+
 function mixedAudio(streams){const dest=audioCtx.createMediaStreamDestination();const nodes=streams.filter(Boolean).map(s=>{const n=audioCtx.createMediaStreamSource(s);const gain=audioCtx.createGain();gain.gain.value=.7;n.connect(gain).connect(dest);return n;});return {dest,nodes};}
 async function connectDirector(){if(peer)return;await loadPeer();audioCtx=new AudioContext();await audioCtx.resume();peer=new Peer();peer.on('open',()=>{observerConn=peer.connect(ID_PREFIX+salaParam,{reliable:true,metadata:{director:true}});observerConn.on('open',()=>setEstado('Realización conectada; esperando voces.'));observerConn.on('data',d=>{if(d.t==='pose'){const av=d.role==='host'?localAvatar:remote;av.visible=true;applyRemotePose(d,av,d.role);}else onData(d);});observerConn.on('close',()=>{stopVideo();setEstado('Sala cerrada.',true);});});peer.on('call',c=>{if(c.peer!==ID_PREFIX+salaParam){c.close();return;}c.answer();c.on('stream',s=>{remoteStream=s;remoteAudioEl.srcObject=s;remoteAudioEl.play().catch(()=>{});setEstado('Realización: audio recibido.');});});peer.on('error',e=>setEstado(e.message,true));}
 function startVideo(){if(videoRec)return;try{if(!audioCtx||(!remoteStream&&!localStream))throw Error('Activa el micrófono o conecta el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.outputColorSpace=renderer.outputColorSpace;captureRenderer.toneMapping=renderer.toneMapping;captureRenderer.toneMappingExposure=renderer.toneMappingExposure;captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{const blob=new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'});if(blob.size)downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(blob),size:blob.size});else setEstado('La grabación de vídeo terminó sin datos.',true);renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;$('videoStop').disabled=true;};videoRec.onerror=e=>setEstado('Error grabando vídeo: '+(e.error?.message||'revisa espacio'),true);videoRec.start(1000);$('videoStart').disabled=true;$('videoStop').disabled=false;setEstado('Grabando vídeo. Si Quest pierde fluidez, usa 720p o realiza desde el PC.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
@@ -929,17 +931,26 @@ renderer.setAnimationLoop((time) => {
   renderer.render(scene, director?studioCam:camera);
   renderFaults=0;
   } catch (e) {
+    // El seguimiento, audio o animaciones NO deben impedir que la escena se dibuje.
     renderFaults++;
-    if(renderFaults<=3)console.error('Error al dibujar la terraza:',e);
-    setEstado('Fallo del motor gráfico: '+(e?.message||e)+'. Prueba «Entrada VR segura» para aislar el problema.',true);
-    if(renderFaults===3){
-      renderer.domElement.style.visibility='hidden';
-      renderer.xr.getSession()?.end().catch(()=>{});
+    if(renderFaults<=3)console.error('Error de actualización del estudio:',e);
+    if(renderFaults===1) {
+      setEstado('Aviso del estudio: '+(e?.message||e)+'. Intentando mantener la imagen y la sesión VR.',true);
+    }
+    try {
+      renderer.render(scene, director?studioCam:camera);
+    } catch(renderError) {
+      if(renderFaults<=3)console.error('Error real de renderizado:',renderError);
+      if(renderFaults===3){
+        // Sin ocultar el canvas ni expulsar al usuario: el navegador puede recuperar WebGL.
+        setEstado('Fallo de imagen: '+(renderError?.message||renderError)+'. Usa modo seguro para diagnosticar.',true);
+      }
     }
   }
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado('Estudio listo. Entra en VR o usa la entrada segura si el navegador no responde.');
+setEstado('Motor 2.9 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
 window.__terrazaMainReady = true;
+window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));

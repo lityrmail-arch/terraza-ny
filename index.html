@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1119"><meta name="description" content="Estudio de podcast inmersivo en una terraza de Nueva York.">
-<title>Terraza NY · Podcast VR 2.8</title>
+<title>Terraza NY · Podcast VR 2.9</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#0b1119;--surface:#141d29;--line:#ffffff19;--ink:#f5f5f1;--muted:#abb8c8;--gold:#e4bc88;--accent:#f1d2a1;--teal:#a9dfc0;--danger:#ec7d82}
@@ -32,7 +32,7 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
 <div id="brand" aria-hidden="true"><b>TERRAZA NY</b><span>ESTUDIO INMERSIVO · MANHATTAN</span></div>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar panel</button>
 <main id="panel">
-<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.8</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
+<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.9</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
 <section id="lobby"><div class="secTitle"><span class="num">01</span> Sala de conversación</div><div class="flow"><button id="btnCrear" class="primary" disabled>Crear sala</button><input id="inpCodigo" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button id="btnUnir" disabled>Unirme</button></div></section>
 <div id="codigo" hidden></div>
 <div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div>
@@ -53,16 +53,16 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
   const params=new URLSearchParams(location.search),director=params.get('modo')==='realizacion';
   if(director){document.body.classList.add('director');document.getElementById('appTitle').textContent='Realización del podcast';document.getElementById('intro').textContent='Controla cámaras, audio y vídeo desde el ordenador.';document.getElementById('videoOptions').open=true;document.querySelector('.soloStart').hidden=true;}
   const status=document.getElementById('estado');
-  function bootError(error){const str=String(error?.message||error||'error desconocido');status.textContent='El motor de podcast no arrancó: '+str+'. La entrada VR segura sigue disponible.';status.classList.add('warn');document.getElementById('panoEstado').textContent='Panorama disponible en entrada segura';}
+  function bootError(error){const str=String(error?.message||error||'error desconocido');status.textContent='El motor del podcast no arrancó: '+str+'. La entrada VR segura sigue disponible.';status.classList.add('warn');document.getElementById('panoEstado').textContent='Panorama disponible en entrada segura';}
   window.addEventListener('error',e=>{if(!window.__terrazaMainReady)bootError(e.error||e.message);});
   window.addEventListener('unhandledrejection',e=>{if(!window.__terrazaMainReady)bootError(e.reason);});
   document.getElementById('btnPrueba').addEventListener('click',()=>{if(!window.__terrazaMainReady)location.href='solo-seguro.html';});
   for(const [id,quality] of [['qualitySafe','estable'],['qualityHigh','alta']]){
-    document.getElementById(id).onclick=()=>{const u=new URL(location.href);u.searchParams.set('calidad',quality);u.searchParams.set('revision','28');location.assign(u.href);};
+    document.getElementById(id).onclick=()=>{const u=new URL(location.href);u.searchParams.set('calidad',quality);u.searchParams.set('revision','29');location.assign(u.href);};
   }
-  document.getElementById('btnResetCache').onclick=async()=>{if(!confirm('¿Actualizar? Guarda antes cualquier grabación.'))return;try{const regs=await navigator.serviceWorker?.getRegistrations()||[];await Promise.all(regs.map(r=>r.unregister()));if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(x=>x.startsWith('terraza-')).map(x=>caches.delete(x)));}}catch(e){console.warn(e)}const u=new URL(location.href);u.searchParams.set('revision','28');u.searchParams.set('t',String(Date.now()));location.replace(u.href);};
+  document.getElementById('btnResetCache').onclick=async()=>{if(!confirm('¿Actualizar? Guarda antes cualquier grabación.'))return;try{const regs=await navigator.serviceWorker?.getRegistrations()||[];await Promise.all(regs.map(r=>r.unregister()));if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(x=>x.startsWith('terraza-')).map(x=>caches.delete(x)));}}catch(e){console.warn(e)}const u=new URL(location.href);u.searchParams.set('revision','29');u.searchParams.set('t',String(Date.now()));location.replace(u.href);};
   const timer=setTimeout(()=>{if(!window.__terrazaMainReady)bootError('tiempo de carga agotado (15 s)');},15000);
-  import('./main.js?v=28').then(()=>{clearTimeout(timer);}).catch(e=>{clearTimeout(timer);bootError(e);});
+  import('./main.js?v=29').then(()=>{clearTimeout(timer);if(!window.__terrazaMainReady)bootError('el módulo terminó sin completar la inicialización');}).catch(e=>{clearTimeout(timer);bootError(e);});
   if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).catch(()=>{});
 })();
 </script>

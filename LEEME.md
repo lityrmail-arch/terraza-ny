@@ -1,24 +1,24 @@
-# Terraza NY · Podcast VR 2.8 — revisión de arranque e interfaz
+# Terraza NY · Podcast VR 2.9 — Reparación de arranque
 
-## Cambios
-- Interfaz visual renovada en tonos azul noche y dorado, botones grandes y opciones avanzadas plegables.
-- Acceso individual principal habilitado sin micrófono, y entrada alternativa «VR segura» que no depende de Three.js ni PeerJS.
-- `solo-seguro.html` / `solo-seguro.js`: panorama 4K WebXR independiente. Este modo es para revisar visualización y entrada, no para grabar podcasts.
-- Tests WebXR corregidos: ya no cargan archivos antiguos inexistentes.
-- La ciudad 3D se importa solamente bajo demanda y vuelve a Híbrido si falla.
-- Motor 3D principal sigue usando Three.js r160 desde CDN; si el CDN falla, el modo seguro funciona igualmente.
-- La panorámica 4K es el valor predeterminado; 8K experimental.
-- Revisión de mensajes de error y recuperación de caché.
+## Por qué la 2.8 mostraba negro y decía «videoRec»
+Al iniciar, `main.js` llamaba a `refreshMenu()` ANTES de declarar `let videoRec`. Eso lanza un `ReferenceError` y **corta la inicialización del motor**, así que las acciones de VR nunca terminan de activarse. No era un fallo de la imagen panorámica.
+
+## Correcciones de esta versión
+- `videoRec` ahora se declara ANTES de la primera llamada a `refreshMenu()`.
+- Se ha añadido una comprobación estática de regresión para evitar repetir el error.
+- Si fallan animaciones, seguimiento o componentes secundarios, el bucle intenta seguir dibujando la terraza, sin ocultar el canvas ni finalizar automáticamente la sesión VR.
+- Versión 2.9, caché nueva, enlaces al código actualizados. Conserva los dos escenarios, audio, vídeo, menú derecho y botón REC.
 
 ## Instalación
-Extrae el ZIP completo en la raíz de GitHub Pages. NO subas el ZIP como archivo único.
-Visita `https://lityrmail-arch.github.io/terraza-ny/?revision=28`.
+Sube TODO el contenido del ZIP a la RAÍZ del repositorio GitHub Pages. Espera a que termine la publicación y abre `https://lityrmail-arch.github.io/terraza-ny/?revision=29`.
 
-## Prueba recomendada
-1. Abre `solo-seguro.html` desde Quest Browser y pulsa «Entrar en VR»; la imagen debe verse 360º.
-2. Vuelve a `index.html` y comprueba versión 2.8.
-3. Usa «Entrar solo en VR»; el motor 3D debe mostrar mesa, asientos y skyline.
-4. Si falla, copia el mensaje de error de la interfaz y compártelo.
+Debe aparecer «VERSIÓN 2.9». El estado debería indicar «Motor 2.9 iniciado correctamente». Si aparece otro error, guarda el texto literal para diagnóstico. Puedes comprobar primero «Entrar solo en VR» sin activar micrófono. Las grabaciones sí requieren permiso de micrófono.
 
-## Verificaciones y limitaciones
-Se verifican sintaxis JS, presencia de archivos, HTML y paquete ZIP. Las Quest 3 reales, PeerJS y WebXR físico deben probarse en casco. No se garantiza que los fallos estén solucionados sin esa prueba.
+## Verificado
+- `node --check` en `main.js`, `city-world.js` y `solo-seguro.js`.
+- Prueba estática específica del error de orden de inicialización.
+- Integridad del ZIP y recursos incluidos.
+
+## Sin verificar
+- Inicio inmersivo y rendimiento real en dos Quest 3; no se dispone de ellas en este entorno.
+- Compatibilidad de las grabaciones en cada configuración de Quest Browser.
