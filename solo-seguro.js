@@ -28,7 +28,7 @@
     void main(){
       vec3 eyeRay=normalize(vec3((v_clip.x + u_proj[2][0])/u_proj[0][0], (v_clip.y + u_proj[2][1])/u_proj[1][1], -1.0));
       vec3 dir=normalize(mat3(u_pose)*eyeRay);
-      vec2 uv=vec2(fract(0.5+atan(dir.x,-dir.z)/6.28318530718), clamp(0.5+asin(clamp(dir.y,-1.0,1.0))/3.14159265359,0.003,0.997));
+      vec2 uv=vec2(fract(0.5+atan(dir.x,-dir.z)/6.28318530718), clamp(0.5+asin(clamp(dir.y,-1.0,1.0))/3.24159265359,0.003,0.997));
       if(u_loaded){gl_FragColor=texture2D(u_photo,uv);}
       else {float horizon=1.0-smoothstep(-.1,.26,dir.y);gl_FragColor=vec4(mix(vec3(.035,.075,.135),vec3(.14,.18,.25),horizon),1.0);}
     }`;

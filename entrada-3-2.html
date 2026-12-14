@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1119"><meta name="description" content="Estudio de podcast inmersivo en una terraza de Nueva York.">
+<title>Terraza NY · Podcast VR 3.2</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0b1119;--surface:#141d29;--line:#ffffff19;--ink:#f5f5f1;--muted:#abb8c8;--gold:#e4bc88;--accent:#f1d2a1;--teal:#a9dfc0;--danger:#ec7d82}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{overflow:hidden;background-image:linear-gradient(90deg,#08101cd9 0%,#08101c36 56%,#08101c60 100%),url('ciudad-4k-nativa.webp?revision=320');background-position:center;background-size:cover}
+canvas{display:block}body>canvas{position:fixed;inset:0;z-index:0;min-width:100%;min-height:100%}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#07101b40 0%,transparent 35%,#07101b44 100%);z-index:1;pointer-events:none}
+[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.047em;line-height:1.1;font-weight:670}h2{font-size:15px;font-weight:700}p{color:var(--muted)}.eyebrow{color:var(--gold);font-size:11px;font-weight:750;letter-spacing:.16em}.quiet{font-size:12px;color:var(--muted)}.flow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.stack{display:grid;gap:12px}
+#brand{position:fixed;left:22px;top:20px;z-index:2;pointer-events:none;display:grid;gap:5px;filter:drop-shadow(0 2px 10px #000)}#brand b{font-size:22px;letter-spacing:-.04em}#brand span{color:#e9c89e;font-size:11px;letter-spacing:.15em}
+#panelToggle{position:fixed;top:17px;right:20px;z-index:15;border:1px solid #ffffff33;background:#142130ed;padding:10px 16px;border-radius:12px;color:var(--ink);cursor:pointer;min-height:44px}
+#panel{position:fixed;top:73px;right:16px;bottom:16px;z-index:10;width:min(448px,calc(100% - 32px));overflow:auto;scrollbar-color:#68758460 transparent;background:linear-gradient(154deg,#1b2732f3 0%,#101a25f7 58%,#101720fa);border:1px solid #ffffff2a;border-radius:22px;box-shadow:0 30px 80px #0009;padding:24px}#panel.collapsed{display:none}
+#panel header{display:grid;gap:10px;margin-bottom:21px}#panel header p{font-size:13px;line-height:1.5}section{margin:16px 0}section .secTitle{display:flex;gap:9px;align-items:center;font-weight:720;font-size:14px;margin-bottom:10px;color:#f2efeb}.num{display:grid;place-items:center;width:23px;height:23px;border-radius:8px;background:#e4bc8825;color:var(--gold);font-size:12px}
+button,input,select{font:inherit;min-height:46px;min-width:0;border-radius:11px;border:1px solid #ffffff2a;background:#24313f;color:var(--ink);padding:10px 12px}button{cursor:pointer;font-weight:650}button:hover:not(:disabled){filter:brightness(1.12)}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}.primary{background:var(--gold);color:#1c201f;border-color:var(--gold)}.rec{background:#8d333c;border-color:#a24d54;color:#fff}.wide{width:100%}.soft{background:#ffffff0b}.muted{background:#202833}.pills{display:flex;gap:8px;flex-wrap:wrap}.pills>*{flex:1}
+#lobby input{flex:1;max-width:130px;text-align:center;text-transform:uppercase;letter-spacing:.09em}#lobby .flow{align-items:stretch}#lobby button{flex:1}#codigo{font-weight:780;font-size:28px;letter-spacing:.12em;color:var(--gold);margin:10px 0}#invitar input{width:100%;max-width:100%;text-align:left;text-transform:none}
+.worldPicker{background:#ffffff08;border:1px solid #c7aa7b4a;border-radius:16px;padding:14px}.worldPicker label{display:block;font-size:13px;font-weight:700;color:var(--gold);margin-bottom:8px}.worldPicker select{width:100%;font-size:14px}.worldPicker small{color:var(--muted);font-size:12px;display:block;margin-top:7px}#worldState{font-size:12px;color:var(--teal);margin-top:7px}
+.soloStart{display:grid;gap:9px}#btnPrueba{min-height:60px;font-size:17px}#btnActivarMicro{width:100%;background:#253645}#vrslot button,#handsVR,#directorConnect{width:100%;margin:5px 0}.rescueLink{display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px;color:var(--accent);border:1px solid #af9c774d;border-radius:10px;text-decoration:none;font-weight:620;background:#ffffff08;padding:10px;text-align:center}
+.status{font-size:13px;color:var(--teal);background:#a2dfc013;border:1px solid #8adaae38;padding:11px 12px;border-radius:11px;margin:10px 0;overflow-wrap:anywhere;line-height:1.48}.status.warn{color:#ffccad;border-color:#ffba7d69;background:#ff9c7a11}.viewTip{font-size:12px;line-height:1.5;color:var(--muted)}.actionHelp{color:#d8be99;font-size:12px}
+#recordStatus{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;margin:9px 0}#sala .flow>*{flex:1}#descargas a{color:var(--gold);display:block;margin:8px 0;overflow-wrap:anywhere}a{color:var(--gold)}
+details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cursor:pointer;color:#e8ebef;font-weight:670;padding:3px 0;list-style:revert}details p,details small{font-size:12px;margin:7px 0;color:var(--muted)}details img{border-radius:11px;width:100%;height:auto;margin-top:10px}
+#btnPreparar{min-height:56px;font-size:16px}#videoOptions select{max-width:100%}#videoOptions label{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}#videoOptions label input{min-height:0;width:auto}#videoOptions .flow{gap:7px;margin:8px 0}#videoOptions .flow>*{flex:1}#videoOptions .flow select{min-width:130px}#diagInfo{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+#sala{margin-top:7px}#panoIzq,#panoDer{min-width:44px}#qualitySafe,#qualityHigh{flex:1}#intro{font-size:13px}#directorLink{display:inline-block;margin:7px 0}body.director #participantAudio,body.director #handsVR,body.director .soloStart,body.director #vrslot{display:none!important}
+@media(max-width:650px){#brand{top:16px;left:13px}#brand b{font-size:16px}#brand span{font-size:9px}#panelToggle{right:12px;top:12px;padding:8px 11px}#panel{right:8px;top:66px;bottom:8px;width:calc(100% - 16px);padding:20px 16px;border-radius:18px}h1{font-size:26px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="brand" aria-hidden="true"><b>TERRAZA NY</b><span>ESTUDIO INMERSIVO · BROOKLYN / NYC</span></div>
+<button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar panel</button>
+<main id="panel">
+<header><span class="eyebrow">PODCAST VR / VERSIÓN 3.2 · BROOKLYN BRIDGE</span><h1 id="appTitle">Tu terraza frente a Manhattan.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
+<section id="lobby"><div class="secTitle"><span class="num">01</span> Sala de conversación</div><div class="flow"><button id="btnCrear" class="primary" disabled>Crear sala</button><input id="inpCodigo" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button id="btnUnir" disabled>Unirme</button></div></section>
+<div id="codigo" hidden></div>
+<div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div><div id="viewerInvite" hidden><p class="quiet">Enlace de público VR (solo escuchar y mirar):</p><input id="viewerLink" readonly style="width:100%;min-width:0;text-transform:none" aria-label="Acceso de espectadores"><button id="viewerCopy" class="soft" type="button">Copiar acceso del público</button></div>
+<section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">A · Fondo multicapa (comparación)</option><option value="city3d" selected>B · Brooklyn Bridge Park · Nueva York en 3D</option></select><p id="worldState" aria-live="polite">Brooklyn Bridge Park · ambiente B seleccionado.</p><small>Inspirado en un lugar real: 1 Hotel Brooklyn Bridge, Pier 1. Brooklyn al frente, East River y Lower Manhattan al fondo, el puente a la derecha. A sigue como alternativa.</small></section>
+<div id="panoEstado" class="status" role="status" aria-live="polite">Ambiente B: modelo 3D del East River y Manhattan. El paisaje 4K pertenece a la opción A.</div><div id="estado" class="status" role="status" aria-live="polite">Página cargada. Pulsa «1 · Preparar estudio» para activar los gráficos.</div>
+<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="solo-seguro.html?revision=320">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
+<section id="participantControls"><div class="secTitle"><span class="num">03</span> Podcast y grabación</div><div id="vrslot"></div><button id="handsVR" class="soft">Entrar con manos (experimental)</button><a id="directorLink" hidden target="_blank" rel="noopener">Abrir realización en ordenador</a><button id="directorConnect" hidden>Conectar realización (sin micrófono)</button><div id="recordStatus" role="status">Sin grabación</div><div id="sala"><div class="flow" id="participantAudio"><button id="btnInicio" class="primary" disabled>● Iniciar audio</button><button id="btnFin" class="rec" disabled>■ Detener y guardar</button></div><div id="descargas"></div></div></section>
+<details id="videoOptions"><summary>Cámaras y vídeo</summary><div class="flow"><select id="cameraSelect" aria-label="Cámara"><option value="0">Plano general</option><option value="1">Anfitrión</option><option value="2">Invitado</option><option value="3">Subjetiva</option><option value="4">Automática · voz</option></select><span id="shotStatus"></span><select id="videoQuality" aria-label="Resolución de vídeo"><option value="720">720p</option><option value="1080">1080p</option></select><button id="videoStart">Grabar vídeo</button><button id="videoStop" disabled>Detener vídeo</button></div><label><input id="autoVideo" type="checkbox"> Grabar vídeo también al pulsar REC</label></details>
+<details><summary>Controles de Quest</summary><p>A (mando derecho) · iniciar/detener audio. X (mando izquierdo) · abrir menú. Gatillo · seleccionar objetos. El menú VR aparece a la derecha.</p><div class="flow"><button id="moodAtardecer" hidden>Atardecer</button><button id="moodNoche" class="soft">Noche</button><button id="panoIzq" hidden>↺</button><button id="panoDer" hidden>↻</button></div></details>
+<details><summary>Calidad del paisaje</summary><p>B utiliza edificios, agua y puente en 3D; el panorama 4096 × 2048 es exclusivamente para el entorno alternativo A. No se han reescalado fotografías.</p><div class="pills"><button id="qualitySafe">A · imagen 4K</button><button id="qualityHigh" hidden disabled>4K · alternativa A</button></div><p><a href="ciudad-4k-nativa.webp?revision=320" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
+<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="diagInfo">Motor aún sin preparar.</p><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="diagnostico.html?revision=320">Comprobar compatibilidad WebXR</a></p></details>
+<details><summary>Ver imagen 4K del modo A</summary><img src="ciudad-4k-nativa.webp" loading="lazy" alt="Panorama renderizado para la alternativa A, no el escenario 3D B"></details>
+</main>
+<script>
+(function(){
+  'use strict';
+  // Toda esta interfaz es HTML estático. WebGL y Three.js NO se ejecutan al abrir la página.
+  const $=id=>document.getElementById(id);
+  const status=$('estado'), prepare=$('btnPreparar'), enter=$('btnPrueba');
+  const panel=$('panel'), toggle=$('panelToggle');
+  let loading=false, loaded=false;
+  window.__terrazaMainReady=false;
+  toggle.addEventListener('click',()=>{const closed=panel.classList.toggle('collapsed');toggle.textContent=closed?'Mostrar panel':'Ocultar panel';toggle.setAttribute('aria-expanded',String(!closed));});
+  function report(message,error=false){
+    status.textContent=message; status.classList.toggle('warn',error);
+  }
+  window.addEventListener('error', e=>{
+    report('Error: '+(e.error?.message||e.message||'desconocido')+'. Puedes usar la entrada VR segura.',true);
+  });
+  window.addEventListener('unhandledrejection',e=>{
+    report('Error del motor: '+(e.reason?.message||e.reason||'desconocido')+'. Entrada segura disponible.',true);
+  });
+  const params=new URLSearchParams(location.search);
+  $('viewerCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('viewerLink').value);report('Enlace del público copiado.');}catch(e){$('viewerLink').select();report('Selecciona y copia el enlace para el público.',true);}};
+  const director=params.get('modo')==='realizacion';const spectator=params.get('modo')==='espectador';
+  if(director){
+    document.body.classList.add('director');
+    $('appTitle').textContent='Realización del podcast';
+    $('intro').textContent='Prepara el estudio para conectar cámaras y grabar desde el ordenador.';
+    $('videoOptions').open=true;
+    $('btnPrueba').hidden=true;
+    $('safeVRLink').hidden=true;
+  }else if(spectator){$('appTitle').textContent='Estás en el público del podcast';$('intro').textContent='Sin micrófono: recibirás avatares, ciudad 3D y audio en directo.';$('btnPrueba').textContent='Entrar como espectador VR';$('videoOptions').hidden=true;}else if(params.get('sala')){
+    $('intro').textContent='Tienes una invitación. Prepara el estudio y después pulsa «Unirme». No necesitas entrar primero en VR.';
+  }
+  // Evitar que SW antiguos mezclen el HTML de una versión con JS de otra.
+  async function clearOldWorkers(){
+    try{
+      if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}
+      if('caches' in window){const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('terraza-')).map(k=>caches.delete(k)));}
+    }catch(err){console.warn('Limpieza de caché:',err);}
+  }
+  clearOldWorkers();
+  // Primera pulsación: carga gráficos. Segundo botón: solicita VR directamente desde el gesto.
+  prepare.addEventListener('click',async()=>{
+    if(loading||loaded)return;
+    loading=true;prepare.disabled=true;prepare.textContent='Preparando estudio…';
+    report('Cargando el motor gráfico… Si falla, el menú seguirá visible.');
+    try{
+      await import('./main.js?v=320');
+      if(!window.__terrazaMainReady)throw new Error('El motor no finalizó la inicialización');
+      loaded=true;
+      prepare.textContent='✓ Estudio preparado';
+      prepare.classList.remove('primary');prepare.classList.add('soft');
+      if(!director){enter.disabled=false;enter.focus();}
+      report('Motor 3.2 listo. Terraza B inspirada en Brooklyn Bridge Park: puedes entrar en VR o crear la sala.');
+    }catch(e){
+      prepare.disabled=false;prepare.textContent='Reintentar preparación';
+      report('No se pudo preparar el estudio: '+(e.message||e)+'. La entrada VR segura está disponible.',true);
+      console.error('Terraza NY 3.2:',e);
+    }finally{loading=false;}
+  });
+  // Botón principal bloqueado hasta estar preparado: nunca redirige silenciosamente.
+  enter.addEventListener('click',()=>{
+    if(!window.__terrazaMainReady)report('Primero pulsa «Preparar estudio».',true);
+  });
+  for(const [id,q] of [['qualitySafe','estable']]){
+    $(id).onclick=()=>{const u=new URL(location.href);u.searchParams.set('calidad',q);u.searchParams.set('revision','320');location.assign(u.href);};
+  }
+  $('btnResetCache').onclick=async()=>{
+    if(!confirm('¿Recargar la aplicación? Guarda primero las grabaciones.'))return;
+    await clearOldWorkers();const u=new URL(location.href);
+    u.searchParams.set('revision','320');u.searchParams.set('reload',Date.now().toString());location.replace(u.href);
+  };
+})();
+</script>
+</body></html>

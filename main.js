@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '3.0';
+const VERSION = '3.2';
 const spectator = new URLSearchParams(location.search).get('modo') === 'espectador';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
 const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=300';
@@ -24,6 +24,8 @@ renderer.toneMappingExposure = 1.05;
 // Los menús VR siguen siendo MeshBasicMaterial (no expuestos a iluminación física).
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
+// Ajuste moderado de nitidez para Quest; sin aumentar las texturas artificialmente.
+renderer.xr.setFramebufferScaleFactor(1.12);
 // Arranque ligero: el 8K queda opcional para no saturar la memoria de Quest.
 const PANORAMA_INTEGRADO = PANORAMA_LIGERA; // 4096 x 2048: render nativo, sin reescalar fotos.
 document.body.prepend(renderer.domElement);
@@ -181,7 +183,7 @@ function loadPanorama(url, fallback=false){
     else failPano(e);
   });
 }
-loadPanorama(PANORAMA_INTEGRADO);
+// El panorama se carga solo al seleccionar A; B no lo necesita en memoria.
 // Iluminación ambiental de los materiales metálicos desde un reflejo ligero de la ciudad.
 new THREE.TextureLoader().load('entorno-reflejos.jpg',tex=>{
   try {
@@ -398,24 +400,24 @@ function applyWorldMode(){
   panTraffic.visible = !threeD && !!panoMesh && !layeredWorld;
   // En ausencia de foto o durante la carga 3D, mostrar cielo en lugar de negro.
   sky.visible = threeD || !panoMesh; // Cielo visible mientras se carga la imagen
-  stars.visible = threeD || !panoMesh;
-  scene.fog = threeD ? new THREE.FogExp2(0x0a1222,.0027) : null;
+  stars.visible = !threeD && !panoMesh; // Pocas estrellas en un cielo contaminado por luz urbana
+  scene.fog = threeD ? new THREE.FogExp2(0x0c1830,.00205) : null;
   hemi.intensity = threeD ? .75 : .72;
   sun.intensity = 0;
   warm1.intensity = threeD ? 2.35 : 1.7;
   const mode=$('worldModeSelect');if(mode)mode.value=worldMode;
   const pic=$('panoEstado');if(pic){
-    pic.textContent=threeD?'✓ Ciudad 3D activa':worldMode==='city3d'?'Preparando Ciudad 3D; panorama de respaldo visible':panoMesh?'✓ Foto 360° activa · '+panoMesh.material.map.image.width+' × '+panoMesh.material.map.image.height:'Cargando foto panorámica…';
+    pic.textContent=threeD?'✓ Ciudad 3D activa':worldMode==='city3d'?'Preparando Ciudad 3D; escenario de respaldo visible':panoMesh?'✓ Foto 360° activa · '+panoMesh.material.map.image.width+' × '+panoMesh.material.map.image.height:'Cargando foto panorámica…';
     pic.classList.toggle('ready',threeD||!!panoMesh);
   }
   const st=cityWorld?.stats || emptyStats;
-  const pill=$('worldState');if(pill)pill.textContent=threeD?'B · Ciudad 3D · '+st.buildings+' edificios · '+st.vehicles+' coches · '+st.pedestrians+' peatones':worldMode==='city3d'?'B · Ciudad 3D cargando (el podcast sigue disponible)':'A · Ciudad 4K nativa + barandilla recta + 3 bandas de profundidad';
+  const pill=$('worldState');if(pill)pill.textContent=threeD?'B · Ciudad 3D · '+st.buildings+' edificios · puente iluminado · '+st.vehicles+' coches · '+st.pedestrians+' peatones':worldMode==='city3d'?'B · Brooklyn Bridge Park en 3D · cargando':'A · Ciudad 4K nativa + barandilla recta + 3 bandas de profundidad';
   if(menuReady)refreshMenu();
 }
 async function loadLayeredWorld(){
   if(layeredWorld)return layeredWorld;
   if(layeredLoading)return layeredLoading;
-  layeredLoading=import('./layered-world.js?v=215').then(mod=>{
+  layeredLoading=import('./layered-world.js?v=320').then(mod=>{
     layeredWorld=mod.createLayeredWorld(THREE);scene.add(layeredWorld.group);applyWorldMode();
     return layeredWorld;
   }).catch(e=>{console.error('A: no se pudo cargar profundidad por capas:',e);setEstado('A: falló el relieve; sigue disponible la imagen y el podcast.',true);return null;})
@@ -425,7 +427,7 @@ async function loadLayeredWorld(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=215').then(mod=>{
+  cityLoading = import('./city-world-v32.js?v=320').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -435,6 +437,8 @@ async function loadCityWorld(){
   }).catch(e=>{
     console.error('No se pudo cargar Ciudad 3D:',e);
     worldMode='hybrid';
+    loadPanorama(PANORAMA_INTEGRADO);
+    loadLayeredWorld();
     applyWorldMode();
     setEstado('No se pudo abrir Ciudad 3D ('+(e.message||e)+'). Híbrido disponible; puedes entrar solo en VR.',true);
     return null;
@@ -444,11 +448,12 @@ async function loadCityWorld(){
 function setWorldMode(next,fromRemote=false){
   if(next!=='hybrid'&&next!=='city3d')return;
   worldMode=next;
+  if(next==='hybrid'){if(!panoMesh)loadPanorama(PANORAMA_INTEGRADO);loadLayeredWorld();}
   applyWorldMode();
   if(next==='city3d'&&!cityWorld){
     setEstado('Preparando Ciudad 3D. La entrada individual permanece disponible.');
     loadCityWorld();
-  }else if(worldModeReady)setEstado(next==='city3d'?'B: Ciudad 3D activada.':'A: fondo 4K y ciudad por capas activados.');
+  }else if(worldModeReady)setEstado(next==='city3d'?'B: Brooklyn Bridge Park, East River y Manhattan en 3D.':'A: fondo 4K y ciudad por capas activados.');
   if(!fromRemote)send({t:'world',mode:worldMode});
 }
 $('worldModeSelect').addEventListener('change', e=>setWorldMode(e.target.value));
@@ -456,8 +461,8 @@ worldModeReady=true;
 applyWorldMode();
 // El motor principal ya está listo; ambas ambientaciones se cargan aparte.
 // B es preferida y A queda disponible como respaldo sin bloquear Entrar solo.
-loadLayeredWorld();
 if(worldMode==='city3d')loadCityWorld();
+else {loadLayeredWorld();loadPanorama(PANORAMA_INTEGRADO);}
 function moveTraffic(t){if(layeredWorld?.group.visible)try{layeredWorld.update(t);}catch(e){console.warn('Tráfico A:',e);}
 if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('Animación 3D desactivada:',e);worldMode='hybrid';applyWorldMode();setEstado('La ciudad 3D tuvo un error. Volví al híbrido para mantener la sesión.',true);}}}
 
@@ -465,9 +470,9 @@ if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('An
 const MOODS={noche:{top:0x080d19,horizon:0x18213a,bottom:0x0a0e18,sunCol:0x000000,sunAmt:0}};
 function setMood(name,fromRemote=false){
  currentMood='noche';
- skyMat.uniforms.top.value.set(0x050911);
- skyMat.uniforms.horizon.value.set(0x263653);
- skyMat.uniforms.bottom.value.set(0x0a0e1b);
+ skyMat.uniforms.top.value.set(0x030810);
+ skyMat.uniforms.horizon.value.set(0x1c2e4c);
+ skyMat.uniforms.bottom.value.set(0x091526);
  skyMat.uniforms.sunCol.value.set(0x000000);
  skyMat.uniforms.sunAmt.value=0;
  applyWorldMode();
@@ -1179,7 +1184,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado(spectator?'Motor 2.14 listo. Pulsa «Conectar al directo».':'Motor 2.14 listo. B seleccionada: calles despejadas, coches y personas visibles; A de respaldo.');
+setEstado(spectator?'Motor 3.2 listo. Pulsa «Conectar al directo».':'Motor 3.2 listo. Ciudad B: Brooklyn Bridge Park, East River, puente a la derecha y Manhattan al fondo.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));

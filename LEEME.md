@@ -1,93 +1,33 @@
-# Terraza NY · Podcast VR 3.0
+# Terraza NY · Podcast VR 3.2 — edición Brooklyn Bridge Park
 
-Esta es la entrega consolidada más reciente.
+**Entrega integrada.** Abre `entrada-3-2.html` después de publicar todos los archivos en la raíz del repositorio.
 
-## Incluye
-- Estudio premium con sillones, mesa de nogal y microfonía mejorada
-- Ambiente principal B: ciudad 3D con fachadas fotográficas, tráfico y peatones concentrados en zonas visibles
-- Ambiente A de respaldo para comparar profundidad y como plan B
-- Entrada protegida para evitar pantallas en blanco/negro
-- Modo espectador VR silencioso
-- Recentrado de asiento y modo solo
+## Localización real de referencia
+Brooklyn Bridge Park / Pier 1 junto al 1 Hotel Brooklyn Bridge, 60 Furman Street, Brooklyn. La terraza de entrevista es ficticia y está inspirada en esa ubicación; no reproduce exactamente el hotel.
 
-Abre `entrada-3-0.html` como punto de entrada recomendado.
+## Qué incluye
+- **B predeterminado:** mundo 3D con East River, puente hacia la derecha, skyline de Lower Manhattan, edificio de One World Trade Center interpretado, edificios en relieve 3D, calles, ferris, tráfico y peatones a escala desde la azotea.
+- Arquitectura realista por materiales (texturas fotográficas originales, emisión selectiva en ventanas y mapas de relieve). No se han ampliado fotos para fingir 4K.
+- Coche y peatones animados SOLO en vías y zonas visibles de Brooklyn y Manhattan; puente con tráfico en altura.
+- Terraza física: suelo al nivel de las patas y barandilla plana en el mundo 3D.
+- Estudio premium de dos personas, micrófonos, REC, cámaras, sala de voz PeerJS, grabaciones, modo público VR y panel de realización.
+- **A** sigue accesible como comparación y respaldo, con panorama original 4096 × 2048.
+- Arranque protegido: primero abre la interfaz y pulsa **Preparar estudio**; después **Entrar solo en VR**.
+- En Quest: **A** grabar/detener audio, **X** abrir menú. La entrada segura es únicamente un visor diagnóstico, no el podcast completo.
 
----
+## Instalación
+Sube TODO el contenido descomprimido a la raíz de `https://github.com/lityrmail-arch/terraza-ny` y abre `https://lityrmail-arch.github.io/terraza-ny/entrada-3-2.html?revision=320`.
+Publicación en GitHub Pages y permisos de micrófono requieren HTTPS; los enlaces de invitación funcionan mediante PeerJS.
 
-# Terraza NY · Podcast VR 2.14 (prototipo A/B + público VR)
-
-## Arranque recomendado
-
-1. Publica todos los archivos **en la raíz del repositorio GitHub Pages**, no el ZIP sin extraer.
-2. En Quest Browser abre `https://lityrmail-arch.github.io/terraza-ny/entrada-2-14.html?revision=300`.
-3. Pulsa **Preparar estudio**; espera confirmación. Prueba primero **Entrar solo en VR**.
-4. Elige **A · Profundidad por capas** o **B · Ciudad 3D completa**. El menú VR está a la derecha.
-
-## Modo de público en VR
-
-1. El anfitrión prepara el estudio y pulsa **Crear sala**; espera al invitado.
-2. Comparte el campo **Enlace de público VR**, que termina en `?sala=XXXXXXXX&modo=espectador`.
-3. El espectador abre ese enlace en su Quest o navegador y pulsa **Preparar estudio → Conectar al directo**.
-4. Ya puede pulsar **Entrar como espectador VR**, sin dar permiso a ningún micrófono. Puede cambiar de A a B desde su menú o el selector de su casco.
-5. Recibe posiciones de host/invitado y audio de ambos mezclados por WebRTC **cuando los dos participantes estén conectados y sus streams disponibles**.
-
-**Límite de esta prueba**: máximo cuatro espectadores P2P directos. No es un servicio de streaming masivo, no incluye grabación individual de espectadores, ni audio cuando solo hay anfitrión. Requiere navegador compatible con WebXR, acceso a Internet y conexión PeerJS. El anfitrión debe permanecer conectado.
-
-## El fondo y el realismo
-
-- `ciudad-4k-nativa.webp`: **4096 × 2048**, imagen **procedimental original generada directamente a esa resolución**, sin ampliar fotografías. El código reproducible está en `generar-fondo-4k.py`.
-- Es un experimento **estilizado**, NO una fotografía 360° nativa capturada en Manhattan y NO es fotorrealismo final. Los elementos próximos son geometría real. Se conserva el objetivo de realismo mayor para una fase posterior.
-- A: fondo 4K, suelo y cristal planos en 3D, edificios distribuidos a 3 distancias y vehículos animados. El movimiento lateral de cabeza da paralaje.
-- B: terraza, edificios, vehículos y peatones renderizados todos como geometría 3D (el archivo 4K no es visible en este modo).
-- Mesa, dos sillas, micrófonos, voces y cámaras del podcast se conservan en ambos modos.
-
-## Rendimiento y seguridad
-
-- Three.js 0.160 se carga desde jsDelivr; PeerJS 1.5.4 desde unpkg. Necesitas Internet.
-- La interfaz se muestra antes de inicializar WebGL. Las escenas 3D se cargan de forma independiente para que una no bloquee entrar solo.
-- Botón A del mando derecho: REC del anfitrión/invitado; X izquierdo: menú; público: controles de grabación deshabilitados.
-- Diagnóstico: estado de carga y FPS. No se han medido FPS reales de Meta Quest 3 en este entorno.
-- No cierres la pestaña sin guardar el archivo de grabación.
-
-## Licencias
-
-El fondo procedimental y su generador son originales de este proyecto. La nueva imagen conceptual generada durante la conversación no se utiliza ni se amplía en la textura 4K. Los servicios externos y sus respectivas licencias siguen siendo independientes.
+## Alcance y límites
+El mundo es una interpretación artística 3D de una ubicación real; no una captura fotogramétrica georreferenciada. Aunque los edificios tienen materiales fotográficos y paralaje 3D, sus geometrías, automóviles y peatones siguen siendo estilizados. No se afirma equivalencia con Virtual Desktop, ni pruebas de rendimiento en Quest 3.
+El modo espectador usa distribución entre pares para un grupo pequeño y **no es un servicio público de streaming a gran escala**.
+La referencia visual al hotel no otorga derechos sobre sus fotografías, por lo que no se han incluido.
 
 
-## 2.14 · Mobiliario de estudio basado en la referencia aprobada
-
-- Dos butacas de lino topo con volumen redondeado, respaldo y cojines separados, costuras, brazos y patas ancladas a y=0.
-- Mesa circular oscura de nogal y pie metálico; botón rojo REC se mantiene en el centro.
-- Brazos articulados de microfonía negra, cápsulas con rejilla y cables discretos, desplazados fuera de la línea visual central.
-- Mini lámpara cálida y planta decorativa sobre la mesa.
-- Sombras suaves de contacto bajo mesa y butacas (simuladas, no mapa de sombras dinámico).
-- Se conservan las ambientaciones A/B, el acceso protegido, las salas, las cámaras y el modo público.
-
-Esta versión mejora la geometría y materiales; no son escaneos 3D de muebles reales ni se garantiza fotorealismo sin comprobación en Quest 3.
-
-Abrir `entrada-2-14.html` desde HTTPS. Pulsar «Preparar estudio» y luego entrar.
-
-
-## 2.14 · Ciudad B predeterminada y tráfico visible
-
-- B se selecciona al preparar el estudio; el entorno A sigue como respaldo si B falla.
-- Se mantiene la retícula correcta de bloques entre calles y se añaden aceras, pasos peatonales y farolas cerca de los asientos.
-- El suelo físico de ambas opciones tiene la superficie exactamente en y=0, igual que las patas de mesa y sillones.
-- Tráfico 3D limitado a seis corredores relativamente cercanos; ahora son 30 coches con ruedas instanciadas.
-- Peatones 3D limitados a zonas próximas: 24, con dos piernas animadas individualmente.
-- Nuevas fachadas procedurales a 512x768 por módulo; ninguna foto anterior ha sido reescalada.
-- Conserva el arranque protegido, grabación, dos participantes y modo espectador VR.
-
-**No es fotorrealismo cinematográfico todavía**: modelos y fachadas aún son procedimentales.
-Es obligatorio probar calidad y FPS físicamente en Quest 3.
-La ciudad B usa geometría 3D real, no confundir con el fondo 4K propio de A.
-
-
-## 3.0 · Fachadas con fotografía original y calles mejoradas
-
-- Ciudad B es la principal, con cuatro materiales fotográficos nuevos capturados en un atlas original generado para el proyecto (4 recortes sin ampliar) sobre edificios 3D de verdad.
-- Pavimento de piedra y asfalto con texturas originales 1024² creadas a tamaño de salida; faros y reflejos de tráfico aproximados.
-- Coches con silueta redondeada, cabinas trapezoidales y peatones con proporciones más humanas y brazos animados.
-- La panorámica A, la sala, el modo espectador VR, grabaciones y menús siguen sin cambios de arquitectura.
-- **Importante:** no es fotorrealismo perfecto: la ciudad sigue siendo una maqueta 3D optimizada y no reproduce una filmación de Manhattan. Requiere ensayo en Quest 3.
-- Abre `entrada-2-15.html` y selecciona **Preparar estudio**, después **Entrar solo en VR**.
+## Control de calidad de la entrega
+- Escenario: prueba de construcción y siete actualizaciones de animación en Node con clases de simulación de Three.js: OK.
+- Interfaz: prueba de DOM de navegador Chromium mediante contenido embebido: OK, el menú queda visible si el motor falla.
+- Sintaxis: módulos JavaScript comprobados con `node --check`.
+- Integridad del archivo: validación ZIP y comprobación de recursos.
+- **No realizadas:** prueba WebGL visual de la escena en navegador, pruebas físicas Quest 3, calidad subjetiva del fotorrealismo, FPS, entrevista real entre cascos y espectadores.
