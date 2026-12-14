@@ -1,4 +1,3 @@
-import { createCityWorld } from './city-world.js';
 import * as THREE from 'three';
 
 
@@ -8,10 +7,10 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.6';
+const VERSION = '2.7';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=26';
-const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=26';
+const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=27';
+const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=27';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -24,8 +23,11 @@ renderer.toneMappingExposure = 1.05;
 // Los menús VR siguen siendo MeshBasicMaterial (no expuestos a iluminación física).
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
-const PANORAMA_INTEGRADO = renderer.capabilities.maxTextureSize >= 8192 ? PANORAMA_ALTA : PANORAMA_LIGERA;
+// Arranque ligero: el 8K queda opcional para no saturar la memoria de Quest.
+const request8K = new URLSearchParams(location.search).get('calidad') === 'alta';
+const PANORAMA_INTEGRADO = request8K && renderer.capabilities.maxTextureSize >= 8192 ? PANORAMA_ALTA : PANORAMA_LIGERA;
 document.body.prepend(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', e=>{e.preventDefault(); $('estado').textContent='La GPU perdió el contexto gráfico. Sal de VR, elige Híbrido y recarga.'; $('estado').classList.add('warn');});
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1200);
@@ -104,7 +106,7 @@ scene.add(stars);
 let panoMesh = null, panoYaw = 0, currentMood = 'noche', panoVideo = null;
 function installPano(tex) {
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.anisotropy = Math.min(4,renderer.capabilities.getMaxAnisotropy());
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = true;
@@ -113,7 +115,7 @@ function installPano(tex) {
   // Three.js 0.160 no tiene Scene.backgroundRotation (se añadió después).
   // Dibujar la imagen DENTRO de una esfera garantiza panorama y giro correctos en Quest.
   scene.background = new THREE.Color(0x050b1e);
-  const geo = new THREE.SphereGeometry(500,96,64); geo.scale(-1,1,1);
+  const geo = new THREE.SphereGeometry(500,64,40); geo.scale(-1,1,1);
   if(panoMesh){scene.remove(panoMesh);panoMesh.geometry.dispose();panoMesh.material.dispose();}
   panoMesh = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide,fog:false,depthWrite:false,depthTest:false,toneMapped:false}));
   panoMesh.position.y=1.22;
@@ -124,7 +126,7 @@ function installPano(tex) {
   stars.visible=false;
   $('moodNoche').textContent='Terraza · Noche 360°';
   const mark=$('panoEstado');
-  if(mark){mark.textContent='✓ Panorama listo · '+tex.image.width+' × '+tex.image.height+' · v2.6';mark.classList.add('ready');}
+  if(mark){mark.textContent='✓ Panorama listo · '+tex.image.width+' × '+tex.image.height+' · v2.7';mark.classList.add('ready');}
   setMood(currentMood,true);
   setEstado('Ambiente '+(worldMode==='city3d'?'Ciudad 3D':'Híbrido')+' preparado. Puedes entrar en VR.');
 }
@@ -133,10 +135,15 @@ function failPano(e){
   if(worldMode==='hybrid')setEstado('Error de imagen 360°: prueba la galería y comparte este mensaje.',true);
   const mark=$('panoEstado');if(mark)mark.textContent='Error al cargar la panorámica';
 }
-new THREE.TextureLoader().load(PANORAMA_INTEGRADO, installPano, undefined, () => {
-  if(PANORAMA_INTEGRADO!==PANORAMA_LIGERA)new THREE.TextureLoader().load(PANORAMA_LIGERA,installPano,undefined,failPano);
-  else failPano('Imagen no disponible');
-});
+// El paisaje no condiciona la entrada individual en VR.
+// Si el archivo principal no llega, usar la imagen de respaldo y mostrar el problema.
+function loadPanorama(url, fallback=false){
+  new THREE.TextureLoader().load(url, installPano, undefined, e=>{
+    if(!fallback && url!==PANORAMA_LIGERA)loadPanorama(PANORAMA_LIGERA,true);
+    else failPano(e);
+  });
+}
+loadPanorama(PANORAMA_INTEGRADO);
 // Iluminación ambiental de los materiales metálicos desde un reflejo ligero de la ciudad.
 new THREE.TextureLoader().load('entorno-reflejos.jpg',tex=>{
   try {
@@ -270,39 +277,67 @@ function movePanoramaLights(t){
  }
  trafficTex.needsUpdate=true;
 }
-// Variante C: edificios, calles, vehículos y peatones auténticamente 3D.
-const cityWorld = createCityWorld(THREE);
-scene.add(cityWorld.group);
-let worldMode = new URLSearchParams(location.search).get('ambiente') === '3d' ? 'city3d' : 'hybrid';
+// Variante C: carga BAJO DEMANDA. Si falla, el híbrido y la entrada individual siguen activos.
+let cityWorld = null, cityLoading = null;
+let worldMode = 'hybrid'; // Arranque garantizado sin cargar el módulo opcional de ciudad 3D.
 let worldModeReady = false;
 let menuReady = false;
+const emptyStats = {buildings:'—',vehicles:'—',pedestrians:'—'};
 function applyWorldMode(){
-  const threeD=worldMode==='city3d';
-  cityWorld.group.visible=threeD;
-  if(panoMesh)panoMesh.visible=!threeD;
-  panTraffic.visible=!threeD && !!panoMesh;
-  sky.visible=threeD || !panoMesh;
-  stars.visible=threeD;
-  scene.fog=threeD ? new THREE.FogExp2(0x0a1222,.0027) : null;
-  hemi.intensity=threeD ? .75 : .72;
-  sun.intensity=0;
-  warm1.intensity=threeD ? 2.35 : 1.7;
+  const threeD = worldMode==='city3d' && !!cityWorld;
+  if(cityWorld)cityWorld.group.visible = threeD;
+  if(panoMesh)panoMesh.visible = !threeD;
+  panTraffic.visible = !threeD && !!panoMesh;
+  // En ausencia de foto o durante la carga 3D, mostrar cielo en lugar de negro.
+  sky.visible = threeD || !panoMesh;
+  stars.visible = threeD || !panoMesh;
+  scene.fog = threeD ? new THREE.FogExp2(0x0a1222,.0027) : null;
+  hemi.intensity = threeD ? .75 : .72;
+  sun.intensity = 0;
+  warm1.intensity = threeD ? 2.35 : 1.7;
   const mode=$('worldModeSelect');if(mode)mode.value=worldMode;
-  const pic=$('panoEstado');if(pic){pic.textContent=threeD?'✓ Ciudad 3D activa · calles, edificios y movimiento':panoMesh?'✓ Foto 360° activa · '+panoMesh.material.map.image.width+' × '+panoMesh.material.map.image.height:'Cargando foto panorámica…';pic.classList.toggle('ready',threeD||!!panoMesh);}
-  const pill=$('worldState');if(pill)pill.textContent=threeD?'Ciudad 3D · '+cityWorld.stats.buildings+' edificios · '+cityWorld.stats.vehicles+' coches · '+cityWorld.stats.pedestrians+' personas':'Híbrido · panorama con tráfico animado';
+  const pic=$('panoEstado');if(pic){
+    pic.textContent=threeD?'✓ Ciudad 3D activa':worldMode==='city3d'?'Preparando Ciudad 3D; panorama de respaldo visible':panoMesh?'✓ Foto 360° activa · '+panoMesh.material.map.image.width+' × '+panoMesh.material.map.image.height:'Cargando foto panorámica…';
+    pic.classList.toggle('ready',threeD||!!panoMesh);
+  }
+  const st=cityWorld?.stats || emptyStats;
+  const pill=$('worldState');if(pill)pill.textContent=threeD?'Ciudad 3D · '+st.buildings+' edificios · '+st.vehicles+' coches · '+st.pedestrians+' personas':worldMode==='city3d'?'Ciudad 3D cargando (el podcast continúa disponible)':'Híbrido · panorama con tráfico animado';
   if(menuReady)refreshMenu();
+}
+async function loadCityWorld(){
+  if(cityWorld)return cityWorld;
+  if(cityLoading)return cityLoading;
+  cityLoading = import('./city-world.js?v=27').then(mod=>{
+    const built=mod.createCityWorld(THREE);
+    scene.add(built.group);
+    cityWorld=built;
+    applyWorldMode();
+    setEstado('Ciudad 3D lista; puedes entrar en VR y cambiar de ambiente.');
+    return built;
+  }).catch(e=>{
+    console.error('No se pudo cargar Ciudad 3D:',e);
+    worldMode='hybrid';
+    applyWorldMode();
+    setEstado('No se pudo abrir Ciudad 3D ('+(e.message||e)+'). Híbrido disponible; puedes entrar solo en VR.',true);
+    return null;
+  }).finally(()=>{cityLoading=null;});
+  return cityLoading;
 }
 function setWorldMode(next,fromRemote=false){
   if(next!=='hybrid'&&next!=='city3d')return;
   worldMode=next;
   applyWorldMode();
+  if(next==='city3d'&&!cityWorld){
+    setEstado('Preparando Ciudad 3D. La entrada individual permanece disponible.');
+    loadCityWorld();
+  }else if(worldModeReady)setEstado(next==='city3d'?'Ciudad 3D activada.':'Ambiente híbrido activado.');
   if(!fromRemote)send({t:'world',mode:worldMode});
-  if(worldModeReady)setEstado(worldMode==='city3d'?'Ciudad 3D activada: edificios, coches y peatones en movimiento.':'Ambiente híbrido activado: fotografía y tráfico ambiental.');
 }
-$('worldModeSelect').addEventListener('change', e => setWorldMode(e.target.value));
+$('worldModeSelect').addEventListener('change', e=>setWorldMode(e.target.value));
 worldModeReady=true;
 applyWorldMode();
-function moveTraffic(t){cityWorld.update(t);}
+// Ciudad 3D solo se inicializa desde el selector, después de arrancar en híbrido.
+function moveTraffic(t){if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('Animación 3D desactivada:',e);worldMode='hybrid';applyWorldMode();setEstado('La ciudad 3D tuvo un error. Volví al híbrido para mantener la sesión.',true);}}}
 
 /* ---------- Modo único: terraza nocturna de la imagen 360° ---------- */
 const MOODS={noche:{top:0x080d19,horizon:0x18213a,bottom:0x0a0e18,sunCol:0x000000,sunAmt:0}};
@@ -441,7 +476,7 @@ async function enterVR(solo = false) {
       await renderer.xr.setSession(session);
       // El espacio local tiene su origen cerca de la cabeza al iniciar.
       const base = renderer.xr.getReferenceSpace();
-      renderer.xr.setReferenceSpace(base.getOffsetReferenceSpace(new XRRigidTransform({ x: 0, y: -1.2, z: 0 })));
+      if(base && typeof XRRigidTransform!=='undefined')renderer.xr.setReferenceSpace(base.getOffsetReferenceSpace(new XRRigidTransform({ x: 0, y: -1.2, z: 0 }))); // Si no está disponible, el visor conserva su referencia estándar.
     } catch (e) { await session.end().catch(() => {}); throw new Error('Paso 2 (Three.js / espacio local): ' + e.name + ' — ' + e.message); }
     setEstado(solo ? (localStream?'Modo individual. REC disponible con tu micrófono.':'Modo individual. Para grabar sal de VR y activa el micrófono.') : 'VR activo.');
   } catch (e) { setEstado('No se pudo entrar en VR: ' + e.name + ' — ' + e.message, true); }
@@ -457,7 +492,7 @@ $('btnActivarMicro').onclick = async () => {
   catch(e) { setEstado('No se pudo activar el micrófono: ' + (e.message||e),true); }
 };
 $('btnPrueba').onclick = () => {
-  if (peer || conn) return setEstado('Ya hay una sala abierta. Recarga para probar individualmente.', true);
+  if (conn?.open) return setEstado('Hay un invitado conectado. Usa Entrar en VR (sala) para no cortar la entrevista.', true);
   enterVR(true);
 };
 renderer.xr.addEventListener('sessionend', () => setEstado('Has salido de VR. Puedes volver a entrar.'));
@@ -894,4 +929,4 @@ renderer.setAnimationLoop((time) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado('Terraza 2.6 lista · Híbrido / Ciudad 3D. A = REC, X = menú.');
+setEstado('Terraza 2.7 preparada. Entrada individual habilitada; el modo 3D solo se carga al elegirlo.');
