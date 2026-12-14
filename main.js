@@ -7,11 +7,11 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.13';
+const VERSION = '3.0';
 const spectator = new URLSearchParams(location.search).get('modo') === 'espectador';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=213';
-const PANORAMA_LIGERA = 'ciudad-4k-nativa.webp?revision=213';
+const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=300';
+const PANORAMA_LIGERA = 'ciudad-4k-nativa.webp?revision=300';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -386,7 +386,7 @@ function movePanoramaLights(t){
 // Variante C: carga BAJO DEMANDA. Si falla, el híbrido y la entrada individual siguen activos.
 let cityWorld = null, cityLoading = null;
 let layeredWorld = null, layeredLoading = null;
-let worldMode = 'hybrid'; // Arranque garantizado sin cargar el módulo opcional de ciudad 3D.
+let worldMode = $('worldModeSelect')?.value === 'hybrid' ? 'hybrid' : 'city3d'; // B predeterminada; respeta selección de A antes de preparar.
 let worldModeReady = false;
 let menuReady = false;
 const emptyStats = {buildings:'—',vehicles:'—',pedestrians:'—'};
@@ -415,7 +415,7 @@ function applyWorldMode(){
 async function loadLayeredWorld(){
   if(layeredWorld)return layeredWorld;
   if(layeredLoading)return layeredLoading;
-  layeredLoading=import('./layered-world.js?v=213').then(mod=>{
+  layeredLoading=import('./layered-world.js?v=215').then(mod=>{
     layeredWorld=mod.createLayeredWorld(THREE);scene.add(layeredWorld.group);applyWorldMode();
     return layeredWorld;
   }).catch(e=>{console.error('A: no se pudo cargar profundidad por capas:',e);setEstado('A: falló el relieve; sigue disponible la imagen y el podcast.',true);return null;})
@@ -425,7 +425,7 @@ async function loadLayeredWorld(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=213').then(mod=>{
+  cityLoading = import('./city-world.js?v=215').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -454,8 +454,10 @@ function setWorldMode(next,fromRemote=false){
 $('worldModeSelect').addEventListener('change', e=>setWorldMode(e.target.value));
 worldModeReady=true;
 applyWorldMode();
-loadLayeredWorld(); // Solo un módulo ligero. Si falla, no bloquea Entrar solo.
-// Ciudad 3D solo se inicializa desde el selector, después de arrancar en híbrido.
+// El motor principal ya está listo; ambas ambientaciones se cargan aparte.
+// B es preferida y A queda disponible como respaldo sin bloquear Entrar solo.
+loadLayeredWorld();
+if(worldMode==='city3d')loadCityWorld();
 function moveTraffic(t){if(layeredWorld?.group.visible)try{layeredWorld.update(t);}catch(e){console.warn('Tráfico A:',e);}
 if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('Animación 3D desactivada:',e);worldMode='hybrid';applyWorldMode();setEstado('La ciudad 3D tuvo un error. Volví al híbrido para mantener la sesión.',true);}}}
 
@@ -1177,7 +1179,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado(spectator?'Motor 2.13 listo. Pulsa «Conectar al directo».':'Motor 2.13 listo. A: profundidad por capas; B: ciudad completamente 3D.');
+setEstado(spectator?'Motor 2.14 listo. Pulsa «Conectar al directo».':'Motor 2.14 listo. B seleccionada: calles despejadas, coches y personas visibles; A de respaldo.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));

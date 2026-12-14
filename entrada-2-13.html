@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1119"><meta name="description" content="Estudio de podcast inmersivo en una terraza de Nueva York.">
-<title>Terraza NY · Podcast VR 2.13</title>
+<title>Terraza NY · Podcast VR 2.14</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#0b1119;--surface:#141d29;--line:#ffffff19;--ink:#f5f5f1;--muted:#abb8c8;--gold:#e4bc88;--accent:#f1d2a1;--teal:#a9dfc0;--danger:#ec7d82}
@@ -32,18 +32,18 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
 <div id="brand" aria-hidden="true"><b>TERRAZA NY</b><span>ESTUDIO INMERSIVO · MANHATTAN</span></div>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar panel</button>
 <main id="panel">
-<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.13</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
+<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.14</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
 <section id="lobby"><div class="secTitle"><span class="num">01</span> Sala de conversación</div><div class="flow"><button id="btnCrear" class="primary" disabled>Crear sala</button><input id="inpCodigo" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button id="btnUnir" disabled>Unirme</button></div></section>
 <div id="codigo" hidden></div>
 <div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div><div id="viewerInvite" hidden><p class="quiet">Enlace de público VR (solo escuchar y mirar):</p><input id="viewerLink" readonly style="width:100%;min-width:0;text-transform:none" aria-label="Acceso de espectadores"><button id="viewerCopy" class="soft" type="button">Copiar acceso del público</button></div>
-<section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">A · Fondo 4K nativo + ciudad por capas</option><option value="city3d">B · Ciudad 3D completa, tráfico y peatones</option></select><p id="worldState" aria-live="polite">Estudio todavía sin iniciar.</p><small>Se mantiene el mismo set y se sincroniza con tu invitado.</small></section>
+<section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">A · Fondo multicapa (comparación)</option><option value="city3d" selected>B · Ciudad 3D (principal) · calles vivas</option></select><p id="worldState" aria-live="polite">Estudio todavía sin iniciar.</p><small>B es la opción principal. A queda disponible como comparación y respaldo.</small></section>
 <div id="panoEstado" class="status" role="status" aria-live="polite">El render original 4K se cargará al preparar el estudio.</div><div id="estado" class="status" role="status" aria-live="polite">Página cargada. Pulsa «1 · Preparar estudio» para activar los gráficos.</div>
-<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="solo-seguro.html?revision=213">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
+<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="solo-seguro.html?revision=300">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
 <section id="participantControls"><div class="secTitle"><span class="num">03</span> Podcast y grabación</div><div id="vrslot"></div><button id="handsVR" class="soft">Entrar con manos (experimental)</button><a id="directorLink" hidden target="_blank" rel="noopener">Abrir realización en ordenador</a><button id="directorConnect" hidden>Conectar realización (sin micrófono)</button><div id="recordStatus" role="status">Sin grabación</div><div id="sala"><div class="flow" id="participantAudio"><button id="btnInicio" class="primary" disabled>● Iniciar audio</button><button id="btnFin" class="rec" disabled>■ Detener y guardar</button></div><div id="descargas"></div></div></section>
 <details id="videoOptions"><summary>Cámaras y vídeo</summary><div class="flow"><select id="cameraSelect" aria-label="Cámara"><option value="0">Plano general</option><option value="1">Anfitrión</option><option value="2">Invitado</option><option value="3">Subjetiva</option><option value="4">Automática · voz</option></select><span id="shotStatus"></span><select id="videoQuality" aria-label="Resolución de vídeo"><option value="720">720p</option><option value="1080">1080p</option></select><button id="videoStart">Grabar vídeo</button><button id="videoStop" disabled>Detener vídeo</button></div><label><input id="autoVideo" type="checkbox"> Grabar vídeo también al pulsar REC</label></details>
 <details><summary>Controles de Quest</summary><p>A (mando derecho) · iniciar/detener audio. X (mando izquierdo) · abrir menú. Gatillo · seleccionar objetos. El menú VR aparece a la derecha.</p><div class="flow"><button id="moodAtardecer" hidden>Atardecer</button><button id="moodNoche" class="soft">Noche</button><button id="panoIzq" hidden>↺</button><button id="panoDer" hidden>↻</button></div></details>
-<details><summary>Calidad del paisaje</summary><p>Empieza por 4K para comprobar estabilidad. Solo usamos el fondo 4K original renderizado a 4096 × 2048. No ampliamos una foto a 8K.</p><div class="pills"><button id="qualitySafe">4K · estable</button><button id="qualityHigh" hidden disabled>4K nativo · único origen</button></div><p><a href="ciudad-4k-nativa.webp?revision=213" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
-<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="diagInfo">Motor aún sin preparar.</p><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="diagnostico.html?revision=213">Comprobar compatibilidad WebXR</a></p></details>
+<details><summary>Calidad del paisaje</summary><p>Empieza por 4K para comprobar estabilidad. Solo usamos el fondo 4K original renderizado a 4096 × 2048. No ampliamos una foto a 8K.</p><div class="pills"><button id="qualitySafe">4K · estable</button><button id="qualityHigh" hidden disabled>4K nativo · único origen</button></div><p><a href="ciudad-4k-nativa.webp?revision=300" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
+<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="diagInfo">Motor aún sin preparar.</p><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="diagnostico.html?revision=300">Comprobar compatibilidad WebXR</a></p></details>
 <details><summary>Ver imagen 4K del escenario</summary><img src="ciudad-4k-nativa.webp" loading="lazy" alt="Panorámica 360° de la terraza de Nueva York"></details>
 </main>
 <script>
@@ -92,17 +92,17 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
     loading=true;prepare.disabled=true;prepare.textContent='Preparando estudio…';
     report('Cargando el motor gráfico… Si falla, el menú seguirá visible.');
     try{
-      await import('./main.js?v=213');
+      await import('./main.js?v=214');
       if(!window.__terrazaMainReady)throw new Error('El motor no finalizó la inicialización');
       loaded=true;
       prepare.textContent='✓ Estudio preparado';
       prepare.classList.remove('primary');prepare.classList.add('soft');
       if(!director){enter.disabled=false;enter.focus();}
-      report('Motor 2.13 listo. Ya puedes entrar solo en VR o crear la sala.');
+      report('Motor 2.14 listo. Ya puedes entrar solo en VR o crear la sala.');
     }catch(e){
       prepare.disabled=false;prepare.textContent='Reintentar preparación';
       report('No se pudo preparar el estudio: '+(e.message||e)+'. La entrada VR segura está disponible.',true);
-      console.error('Terraza NY 2.13:',e);
+      console.error('Terraza NY 2.14:',e);
     }finally{loading=false;}
   });
   // Botón principal bloqueado hasta estar preparado: nunca redirige silenciosamente.

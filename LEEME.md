@@ -1,9 +1,25 @@
-# Terraza NY · Podcast VR 2.13 (prototipo A/B + público VR)
+# Terraza NY · Podcast VR 3.0
+
+Esta es la entrega consolidada más reciente.
+
+## Incluye
+- Estudio premium con sillones, mesa de nogal y microfonía mejorada
+- Ambiente principal B: ciudad 3D con fachadas fotográficas, tráfico y peatones concentrados en zonas visibles
+- Ambiente A de respaldo para comparar profundidad y como plan B
+- Entrada protegida para evitar pantallas en blanco/negro
+- Modo espectador VR silencioso
+- Recentrado de asiento y modo solo
+
+Abre `entrada-3-0.html` como punto de entrada recomendado.
+
+---
+
+# Terraza NY · Podcast VR 2.14 (prototipo A/B + público VR)
 
 ## Arranque recomendado
 
 1. Publica todos los archivos **en la raíz del repositorio GitHub Pages**, no el ZIP sin extraer.
-2. En Quest Browser abre `https://lityrmail-arch.github.io/terraza-ny/entrada-2-13.html?revision=213`.
+2. En Quest Browser abre `https://lityrmail-arch.github.io/terraza-ny/entrada-2-14.html?revision=300`.
 3. Pulsa **Preparar estudio**; espera confirmación. Prueba primero **Entrar solo en VR**.
 4. Elige **A · Profundidad por capas** o **B · Ciudad 3D completa**. El menú VR está a la derecha.
 
@@ -38,7 +54,7 @@
 El fondo procedimental y su generador son originales de este proyecto. La nueva imagen conceptual generada durante la conversación no se utiliza ni se amplía en la textura 4K. Los servicios externos y sus respectivas licencias siguen siendo independientes.
 
 
-## 2.13 · Mobiliario de estudio basado en la referencia aprobada
+## 2.14 · Mobiliario de estudio basado en la referencia aprobada
 
 - Dos butacas de lino topo con volumen redondeado, respaldo y cojines separados, costuras, brazos y patas ancladas a y=0.
 - Mesa circular oscura de nogal y pie metálico; botón rojo REC se mantiene en el centro.
@@ -49,4 +65,29 @@ El fondo procedimental y su generador son originales de este proyecto. La nueva 
 
 Esta versión mejora la geometría y materiales; no son escaneos 3D de muebles reales ni se garantiza fotorealismo sin comprobación en Quest 3.
 
-Abrir `entrada-2-13.html` desde HTTPS. Pulsar «Preparar estudio» y luego entrar.
+Abrir `entrada-2-14.html` desde HTTPS. Pulsar «Preparar estudio» y luego entrar.
+
+
+## 2.14 · Ciudad B predeterminada y tráfico visible
+
+- B se selecciona al preparar el estudio; el entorno A sigue como respaldo si B falla.
+- Se mantiene la retícula correcta de bloques entre calles y se añaden aceras, pasos peatonales y farolas cerca de los asientos.
+- El suelo físico de ambas opciones tiene la superficie exactamente en y=0, igual que las patas de mesa y sillones.
+- Tráfico 3D limitado a seis corredores relativamente cercanos; ahora son 30 coches con ruedas instanciadas.
+- Peatones 3D limitados a zonas próximas: 24, con dos piernas animadas individualmente.
+- Nuevas fachadas procedurales a 512x768 por módulo; ninguna foto anterior ha sido reescalada.
+- Conserva el arranque protegido, grabación, dos participantes y modo espectador VR.
+
+**No es fotorrealismo cinematográfico todavía**: modelos y fachadas aún son procedimentales.
+Es obligatorio probar calidad y FPS físicamente en Quest 3.
+La ciudad B usa geometría 3D real, no confundir con el fondo 4K propio de A.
+
+
+## 3.0 · Fachadas con fotografía original y calles mejoradas
+
+- Ciudad B es la principal, con cuatro materiales fotográficos nuevos capturados en un atlas original generado para el proyecto (4 recortes sin ampliar) sobre edificios 3D de verdad.
+- Pavimento de piedra y asfalto con texturas originales 1024² creadas a tamaño de salida; faros y reflejos de tráfico aproximados.
+- Coches con silueta redondeada, cabinas trapezoidales y peatones con proporciones más humanas y brazos animados.
+- La panorámica A, la sala, el modo espectador VR, grabaciones y menús siguen sin cambios de arquitectura.
+- **Importante:** no es fotorrealismo perfecto: la ciudad sigue siendo una maqueta 3D optimizada y no reproduce una filmación de Manhattan. Requiere ensayo en Quest 3.
+- Abre `entrada-2-15.html` y selecciona **Preparar estudio**, después **Entrar solo en VR**.

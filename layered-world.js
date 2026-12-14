@@ -13,11 +13,11 @@ export function createLayeredWorld(THREE) {
   const warm=new THREE.MeshBasicMaterial({color:0xfbc48c,toneMapped:false});
   const dark=new THREE.MeshStandardMaterial({color:0x262b33,roughness:.92});
   // Superficie física a cota cero: la silla y mesa apoyan sobre la misma cubierta.
-  const deck=add(new THREE.BoxGeometry(9.3,.16,7.5),stone,0,-.12,0);
+  const deck=add(new THREE.BoxGeometry(9.3,.16,7.5),stone,0,-.08,0);
   // Juntas de piedra de proporciones reales.
   const joint=new THREE.MeshBasicMaterial({color:0x4e4740});
-  for(let z=-3.6;z<=3.6;z+=.75)add(new THREE.BoxGeometry(9.1,.003,.008),joint,0,-.036,z);
-  for(let x=-4.5;x<=4.5;x+=1.15)add(new THREE.BoxGeometry(.008,.003,7.4),joint,x,-.035,0);
+  for(let z=-3.6;z<=3.6;z+=.75)add(new THREE.BoxGeometry(9.1,.003,.008),joint,0,.002,z);
+  for(let x=-4.5;x<=4.5;x+=1.15)add(new THREE.BoxGeometry(.008,.003,7.4),joint,x,.002,0);
   // Barandilla RECTA y transparente, jamás dibujada de forma circular en la foto.
   for(const [horizontal,x,z,length] of [[true,0,-3.62,9.15],[true,0,3.62,9.15],[false,-4.48,0,7.3],[false,4.48,0,7.3]]){
     const bar=add(new THREE.BoxGeometry(horizontal?length:.016,1.08,horizontal?.016:length),glass,x,.57,z);bar.renderOrder=2;
