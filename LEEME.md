@@ -1,9 +1,9 @@
-# Terraza NY · Podcast VR 2.12 (prototipo A/B + público VR)
+# Terraza NY · Podcast VR 2.13 (prototipo A/B + público VR)
 
 ## Arranque recomendado
 
 1. Publica todos los archivos **en la raíz del repositorio GitHub Pages**, no el ZIP sin extraer.
-2. En Quest Browser abre `https://lityrmail-arch.github.io/terraza-ny/entrada-2-12.html?revision=212`.
+2. En Quest Browser abre `https://lityrmail-arch.github.io/terraza-ny/entrada-2-13.html?revision=213`.
 3. Pulsa **Preparar estudio**; espera confirmación. Prueba primero **Entrar solo en VR**.
 4. Elige **A · Profundidad por capas** o **B · Ciudad 3D completa**. El menú VR está a la derecha.
 
@@ -36,3 +36,17 @@
 ## Licencias
 
 El fondo procedimental y su generador son originales de este proyecto. La nueva imagen conceptual generada durante la conversación no se utiliza ni se amplía en la textura 4K. Los servicios externos y sus respectivas licencias siguen siendo independientes.
+
+
+## 2.13 · Mobiliario de estudio basado en la referencia aprobada
+
+- Dos butacas de lino topo con volumen redondeado, respaldo y cojines separados, costuras, brazos y patas ancladas a y=0.
+- Mesa circular oscura de nogal y pie metálico; botón rojo REC se mantiene en el centro.
+- Brazos articulados de microfonía negra, cápsulas con rejilla y cables discretos, desplazados fuera de la línea visual central.
+- Mini lámpara cálida y planta decorativa sobre la mesa.
+- Sombras suaves de contacto bajo mesa y butacas (simuladas, no mapa de sombras dinámico).
+- Se conservan las ambientaciones A/B, el acceso protegido, las salas, las cámaras y el modo público.
+
+Esta versión mejora la geometría y materiales; no son escaneos 3D de muebles reales ni se garantiza fotorealismo sin comprobación en Quest 3.
+
+Abrir `entrada-2-13.html` desde HTTPS. Pulsar «Preparar estudio» y luego entrar.

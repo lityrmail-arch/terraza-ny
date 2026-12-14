@@ -1,3 +1,3 @@
-PRUEBA PRINCIPAL: abre entrada-2-12.html, Preparar estudio, Entrar solo en VR.
+PRUEBA PRINCIPAL: abre entrada-2-13.html, Preparar estudio, Entrar solo en VR.
 Escoge A (capas) o B (ciudad 3D). El anfitrión crea sala y comparte enlace del público.
 El público entra por ?sala=CODIGO&modo=espectador, prepara, conecta y entra en VR.

@@ -7,11 +7,11 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.12';
+const VERSION = '2.13';
 const spectator = new URLSearchParams(location.search).get('modo') === 'espectador';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=212';
-const PANORAMA_LIGERA = 'ciudad-4k-nativa.webp?revision=212';
+const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=213';
+const PANORAMA_LIGERA = 'ciudad-4k-nativa.webp?revision=213';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -164,7 +164,7 @@ function installPano(tex) {
   stars.visible=false;
   $('moodNoche').textContent='Terraza · Noche 360°';
   const mark=$('panoEstado');
-  if(mark){mark.textContent='✓ Panorama listo · '+(tex.image?.width||'—')+' × '+(tex.image?.height||'—')+' · v2.12';mark.classList.add('ready');}
+  if(mark){mark.textContent='✓ Panorama listo · '+(tex.image?.width||'—')+' × '+(tex.image?.height||'—')+' · v2.13';mark.classList.add('ready');}
   setMood(currentMood,true);
   setEstado('Paisaje 4096 × 2048 listo. Puedes comparar A (capas) y B (3D).');
 }
@@ -205,72 +205,140 @@ const sun = new THREE.DirectionalLight(0xffa56b, 1.6);
 sun.position.set(-55, 8, -83);
 scene.add(sun);
 
-/* ---------- Estudio minimalista: fotografía + SOLO mesa, asientos, micrófonos ---------- */
+/* ---------- Estudio premium: butacas tapizadas, nogal y microfonía de broadcast ---------- */
+// La arquitectura y la ciudad siguen siendo los ambientes A/B originales.
+// Solo se sustituyen el mobiliario y los accesorios del podcast.
 const terrace = new THREE.Group();
 scene.add(terrace);
 const texLoader = new THREE.TextureLoader();
 const wood = texLoader.load('mesa-nogal.jpg'); wood.colorSpace=THREE.SRGBColorSpace;
 const linen = texLoader.load('sillon-lino.jpg'); linen.colorSpace=THREE.SRGBColorSpace;
-wood.anisotropy = linen.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
-const woodMat=new THREE.MeshStandardMaterial({color:0xeee2d5,map:wood,roughness:.43,metalness:.02});
-const fabricMat=new THREE.MeshStandardMaterial({color:0xe7d4c1,map:linen,roughness:.94});
-const cushionMat=new THREE.MeshStandardMaterial({color:0xffe8d0,map:linen,roughness:.96});
-const bronze=new THREE.MeshStandardMaterial({color:0x544338,metalness:.72,roughness:.35});
-const black=new THREE.MeshStandardMaterial({color:0x20232a,metalness:.56,roughness:.4});
+wood.anisotropy=linen.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const woodMat=new THREE.MeshPhysicalMaterial({color:0xbda18b,map:wood,roughness:.46,metalness:.025,clearcoat:.15,clearcoatRoughness:.4});
+const fabricMat=new THREE.MeshPhysicalMaterial({color:0xc4beb8,map:linen,bumpMap:linen,bumpScale:.004,roughness:.97,sheen:.28,sheenColor:0xddd2c4});
+const cushionMat=new THREE.MeshPhysicalMaterial({color:0xe7ddd0,map:linen,bumpMap:linen,bumpScale:.003,roughness:.98,sheen:.20,sheenColor:0xf6e7d6});
+const pipingMat=new THREE.MeshStandardMaterial({color:0xa2978c,roughness:.97});
+const bronze=new THREE.MeshStandardMaterial({color:0x28292b,metalness:.78,roughness:.36});
+const black=new THREE.MeshStandardMaterial({color:0x171a1f,metalness:.4,roughness:.56});
 const mesh=(geo,mat,parent=terrace)=>{const m=new THREE.Mesh(geo,mat);parent.add(m);return m;};
-const round=(w,h,d,x,y,z,mat,parent=terrace)=>{
-  const r=Math.min(w,h,d)*.22;
-  // Soft ellipsoid upholstery avoids boxy geometry and extra geometry dependencies.
-  const obj=mesh(new THREE.SphereGeometry(1,20,14),mat,parent);
-  obj.scale.set(w*.5,h*.5,d*.5);obj.position.set(x,y,z);return obj;
-};
-// A single round walnut podcast table.
-const table=mesh(new THREE.CylinderGeometry(.64,.64,.060,64),woodMat);
-table.position.set(0,.745,0);
-const foot=mesh(new THREE.CylinderGeometry(.29,.29,.035,32),bronze);foot.position.y=.035;
-const stem=mesh(new THREE.CylinderGeometry(.047,.068,.68,18),bronze);stem.position.y=.38;
-const tableEdge=mesh(new THREE.TorusGeometry(.628,.008,9,64),bronze);
-tableEdge.position.y=.75;tableEdge.rotation.x=Math.PI/2;
-// Two stationary seats; their centers match the headsets' rig origins.
+// Rounded upholstered volumes without extra libraries or downloaded 3D assets.
+function roundedBlockGeometry(w,h,d,r=.055){
+  const bevel=Math.min(r,w*.17,h*.17,d*.17);
+  const x=-w/2,y=-h/2;
+  const sh=new THREE.Shape();
+  sh.moveTo(x+bevel,y);
+  sh.lineTo(x+w-bevel,y);
+  sh.quadraticCurveTo(x+w,y,x+w,y+bevel);
+  sh.lineTo(x+w,y+h-bevel);
+  sh.quadraticCurveTo(x+w,y+h,x+w-bevel,y+h);
+  sh.lineTo(x+bevel,y+h);
+  sh.quadraticCurveTo(x,y+h,x,y+h-bevel);
+  sh.lineTo(x,y+bevel);
+  sh.quadraticCurveTo(x,y,x+bevel,y);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:d-2*bevel,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel*.55,bevelSegments:3,curveSegments:4,steps:1});
+  g.translate(0,0,-(d-2*bevel)/2);
+  g.computeVertexNormals();return g;
+}
+function upholstered(w,h,d,x,y,z,mat,parent=terrace,r=.05){
+  const m=mesh(roundedBlockGeometry(w,h,d,r),mat,parent);m.position.set(x,y,z);return m;
+}
+// Studio table, dark walnut with a physically rounded lip and discreet metal pedestal.
+const table=mesh(new THREE.CylinderGeometry(.69,.69,.075,72),woodMat);
+table.position.set(0,.727,0);
+const tableEdge=mesh(new THREE.TorusGeometry(.685,.008,8,72),bronze);
+tableEdge.position.y=.749;tableEdge.rotation.x=Math.PI/2;
+const tableUnderRim=mesh(new THREE.CylinderGeometry(.645,.605,.026,64),black);
+tableUnderRim.position.y=.673;
+const stem=mesh(new THREE.CylinderGeometry(.058,.082,.64,20),black);stem.position.y=.34;
+const foot=mesh(new THREE.CylinderGeometry(.28,.31,.032,48),bronze);foot.position.y=.018;
+// Soft radial contact shadows make the furniture touch the virtual terrace floor.
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+const ctx=shadowCanvas.getContext('2d');const grad=ctx.createRadialGradient(64,64,6,64,64,64);
+grad.addColorStop(0,'rgba(5,5,7,.38)');grad.addColorStop(.53,'rgba(5,5,7,.19)');grad.addColorStop(1,'rgba(5,5,7,0)');
+ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
+const shadowMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+function softShadow(x,z,w,d){const m=mesh(new THREE.PlaneGeometry(w,d),shadowMat);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.renderOrder=2;}
+softShadow(0,0,1.48,1.45);
+// A photo-inspired pair of deep upholstered lounge chairs; seat origins remain unchanged.
 function seat(sign){
   const chair=new THREE.Group();chair.position.z=sign*1.10;
-  // Both seats face the center of the table, independent of which user entered the room.
   chair.rotation.y=sign===1?0:Math.PI;
   terrace.add(chair);
-  const base=round(.77,.19,.70,0,.38,0,fabricMat,chair);
-  round(.71,.15,.66,0,.51,-.03,cushionMat,chair);
-  const back=round(.79,.64,.16,0,.72,.32,fabricMat,chair);
-  back.rotation.x=.06;
-  round(.65,.43,.08,0,.75,.225,cushionMat,chair);
-  for(const x of [-.355,.355]){
-    round(.13,.23,.67,x,.59,0,fabricMat,chair);
-    const arm=round(.11,.08,.60,x,.72,-.01,cushionMat,chair);
-    for(const dz of [-.24,.24]){
-      const leg=mesh(new THREE.CylinderGeometry(.022,.027,.23,10),black,chair);
-      leg.position.set(x*.70,.14,dz);
-    }
+  // Feet terminate at y=0: the chair isn't suspended over the floor.
+  const feet=new THREE.CylinderGeometry(.027,.036,.19,12);
+  for(const x of [-.31,.31])for(const z of [-.295,.295]){
+    const leg=mesh(feet,black,chair);leg.position.set(x,.095,z);
+    const ferrule=mesh(new THREE.CylinderGeometry(.037,.037,.012,12),bronze,chair);ferrule.position.set(x,.008,z);
   }
+  // Full, tailored silhouette with separate seat and curved-looking side arms.
+  upholstered(.86,.23,.82,0,.302,.005,fabricMat,chair,.07);
+  upholstered(.76,.16,.69,0,.463,-.055,cushionMat,chair,.06);
+  upholstered(.86,.65,.19,0,.707,.355,fabricMat,chair,.08).rotation.x=-.09;
+  upholstered(.67,.43,.12,0,.715,.227,cushionMat,chair,.065).rotation.x=-.10;
+  for(const x of [-.392,.392]){
+    upholstered(.18,.37,.75,x,.575,.01,fabricMat,chair,.075);
+    upholstered(.15,.065,.65,x,.767,-.028,cushionMat,chair,.03);
+    // Fine textile piping along the inner arm seam.
+    const seam=mesh(new THREE.CylinderGeometry(.003,.003,.57,6),pipingMat,chair);
+    seam.rotation.x=Math.PI/2;seam.position.set(x>0?.297:-.297,.734,-.02);
+  }
+  // One soft decorative cushion, intentionally offset to leave the guest visible.
+  const pillow=upholstered(.29,.33,.105,-.17,.705,.175,cushionMat,chair,.055);
+  pillow.rotation.set(-.08,.18,-.10);
 }
 for (const s of [-1,1]) seat(s);
-// Minimal microphone booms attached to the table, suspended above each speaker.
-const micMat=new THREE.MeshStandardMaterial({color:0x252930,metalness:.68,roughness:.37});
-const grilleMat=new THREE.MeshStandardMaterial({color:0x657078,metalness:.56,roughness:.52});
+// Professional matte-black boom microphones, off-axis to preserve face-to-face visibility.
+const micMat=new THREE.MeshStandardMaterial({color:0x1c2025,metalness:.56,roughness:.52});
+const grilleMat=new THREE.MeshStandardMaterial({color:0x41464a,metalness:.3,roughness:.79});
+const cableMat=new THREE.MeshStandardMaterial({color:0x101215,roughness:.95});
 function rod(a,b,r,mat=micMat){
-  const d=new THREE.Vector3().subVectors(b,a);const m=mesh(new THREE.CylinderGeometry(r,r,d.length(),12),mat);
+  const d=new THREE.Vector3().subVectors(b,a);
+  const m=mesh(new THREE.CylinderGeometry(r,r,d.length(),12),mat);
   m.position.copy(a).addScaledVector(d,.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m;
 }
 for(const sign of [-1,1]){
-  const a=new THREE.Vector3(.52*sign,.79,.05*sign);
-  const b=new THREE.Vector3(.59*sign,1.48,.34*sign);
-  const c=new THREE.Vector3(.32*sign,1.54,.50*sign);
-  const d=new THREE.Vector3(.32*sign,1.30,.50*sign);
-  rod(a,b,.012);rod(b,c,.011);rod(c,d,.009,bronze);
-  for(const p of [a,b,c]){const j=mesh(new THREE.SphereGeometry(.024,12,10),bronze);j.position.copy(p);}
-  const mic=mesh(new THREE.CapsuleGeometry(.041,.13,8,16),micMat);
-  mic.rotation.x=Math.PI/2;mic.position.copy(d);
-  const grill=mesh(new THREE.CapsuleGeometry(.044,.050,8,16),grilleMat);
-  grill.rotation.x=Math.PI/2;grill.position.copy(d).add(new THREE.Vector3(0,0,-sign*.08));
+  const a=new THREE.Vector3(.575*sign,.79,.08*sign);
+  const b=new THREE.Vector3(.68*sign,1.22,.27*sign);
+  const c=new THREE.Vector3(.52*sign,1.33,.44*sign);
+  const d=new THREE.Vector3(.44*sign,1.26,.54*sign);
+  const clamp=mesh(new THREE.BoxGeometry(.065,.066,.07),black);clamp.position.copy(a);
+  rod(a,b,.012);rod(b,c,.010);rod(c,d,.008,bronze);
+  for(const p of [a,b,c]){const joint=mesh(new THREE.SphereGeometry(.023,12,10),bronze);joint.position.copy(p);}
+  const body=mesh(new THREE.CylinderGeometry(.042,.042,.205,20),micMat);
+  body.rotation.x=Math.PI/2;body.position.copy(d);
+  const foam=mesh(new THREE.CapsuleGeometry(.051,.092,8,16),grilleMat);
+  foam.rotation.x=Math.PI/2;
+  foam.position.copy(d).add(new THREE.Vector3(0,0,sign*.075));
+  for(const zOff of [-.06,-.025,.01]){
+    const ring=mesh(new THREE.TorusGeometry(.045,.0025,6,20),bronze);
+    ring.position.copy(d);ring.position.z+=zOff*sign;
+  }
+  const cablePath=new THREE.CatmullRomCurve3([
+    d.clone().add(new THREE.Vector3(0,.0,-sign*.12)),c.clone(),
+    b.clone().add(new THREE.Vector3(0,-.03,.025)),a.clone().add(new THREE.Vector3(.025,0,0))
+  ]);
+  mesh(new THREE.TubeGeometry(cablePath,15,.0032,5,false),cableMat);
+}
+// A subdued ribbed amber lamp and a small planter, as in the approved concept.
+// Both stay away from the red REC button at the center of the table.
+const lampBase=mesh(new THREE.CylinderGeometry(.067,.073,.012,24),bronze);lampBase.position.set(.32,.776,.21);
+const lampGlass=new THREE.MeshPhysicalMaterial({color:0xffd3a0,emissive:0xd57b30,emissiveIntensity:.55,roughness:.32,transparent:true,opacity:.88});
+const lamp=mesh(new THREE.CylinderGeometry(.058,.06,.14,24),lampGlass);lamp.position.set(.32,.846,.21);
+for(let i=0;i<14;i++){
+  const a=i*Math.PI*2/14;
+  const rib=mesh(new THREE.CylinderGeometry(.0025,.0025,.128,5),bronze);
+  rib.position.set(.32+.058*Math.cos(a),.849,.21+.058*Math.sin(a));
+}
+const lampCap=mesh(new THREE.CylinderGeometry(.062,.062,.012,24),bronze);lampCap.position.set(.32,.920,.21);
+const littleLampLight=new THREE.PointLight(0xffc186,.42,1.45,2);littleLampLight.position.set(.32,.89,.21);terrace.add(littleLampLight);
+const planter=mesh(new THREE.CylinderGeometry(.072,.057,.095,18),new THREE.MeshStandardMaterial({color:0x7e756b,roughness:.85}));planter.position.set(-.30,.81,.20);
+const leafMat=new THREE.MeshStandardMaterial({color:0x345441,roughness:.95,side:THREE.DoubleSide});
+for(let i=0;i<10;i++){
+  const ang=i*2.399963;
+  const leaf=mesh(new THREE.SphereGeometry(1,7,5),leafMat);
+  leaf.position.set(-.30+.034*Math.cos(ang),.876+(i%3)*.017,.20+.034*Math.sin(ang));
+  leaf.scale.set(.014,.052,.008);leaf.rotation.z=Math.sin(ang)*.48;
 }
 const warm1=new THREE.PointLight(0xffbd83,1.7,4,2);warm1.position.set(0,2.0,0);scene.add(warm1);
 // Atmosphere baked in photo: no 3D floor, glass, buildings, traffic cars, lamps, plants or railing.
@@ -347,7 +415,7 @@ function applyWorldMode(){
 async function loadLayeredWorld(){
   if(layeredWorld)return layeredWorld;
   if(layeredLoading)return layeredLoading;
-  layeredLoading=import('./layered-world.js?v=212').then(mod=>{
+  layeredLoading=import('./layered-world.js?v=213').then(mod=>{
     layeredWorld=mod.createLayeredWorld(THREE);scene.add(layeredWorld.group);applyWorldMode();
     return layeredWorld;
   }).catch(e=>{console.error('A: no se pudo cargar profundidad por capas:',e);setEstado('A: falló el relieve; sigue disponible la imagen y el podcast.',true);return null;})
@@ -357,7 +425,7 @@ async function loadLayeredWorld(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=212').then(mod=>{
+  cityLoading = import('./city-world.js?v=213').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -1109,7 +1177,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado(spectator?'Motor 2.12 listo. Pulsa «Conectar al directo».':'Motor 2.12 listo. A: profundidad por capas; B: ciudad completamente 3D.');
+setEstado(spectator?'Motor 2.13 listo. Pulsa «Conectar al directo».':'Motor 2.13 listo. A: profundidad por capas; B: ciudad completamente 3D.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));
