@@ -7,15 +7,15 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.9';
+const VERSION = '2.10';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=29';
-const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=29';
+const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=210';
+const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=210';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.55));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.20));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -126,7 +126,7 @@ function installPano(tex) {
   stars.visible=false;
   $('moodNoche').textContent='Terraza · Noche 360°';
   const mark=$('panoEstado');
-  if(mark){mark.textContent='✓ Panorama listo · '+tex.image.width+' × '+tex.image.height+' · v2.9';mark.classList.add('ready');}
+  if(mark){mark.textContent='✓ Panorama listo · '+(tex.image?.width||'—')+' × '+(tex.image?.height||'—')+' · v2.10';mark.classList.add('ready');}
   setMood(currentMood,true);
   setEstado('Ambiente '+(worldMode==='city3d'?'Ciudad 3D':'Híbrido')+' preparado. Puedes entrar en VR.');
 }
@@ -307,7 +307,7 @@ function applyWorldMode(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=29').then(mod=>{
+  cityLoading = import('./city-world.js?v=210').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -950,7 +950,7 @@ renderer.setAnimationLoop((time) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado('Motor 2.9 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
+setEstado('Motor 2.10 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));

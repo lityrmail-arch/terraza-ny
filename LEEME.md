@@ -1,24 +1,11 @@
-# Terraza NY · Podcast VR 2.9 — Reparación de arranque
+# Terraza NY 2.10 — arranque protegido
 
-## Por qué la 2.8 mostraba negro y decía «videoRec»
-Al iniciar, `main.js` llamaba a `refreshMenu()` ANTES de declarar `let videoRec`. Eso lanza un `ReferenceError` y **corta la inicialización del motor**, así que las acciones de VR nunca terminan de activarse. No era un fallo de la imagen panorámica.
+**Problema observado:** pantalla blanca en Quest al abrir la aplicación publicada. No se ha podido leer la consola del casco ni la página publicada para determinar de forma definitiva la causa; una posible causa es el inicio inmediato de WebGL, otra es la publicación o la caché.
 
-## Correcciones de esta versión
-- `videoRec` ahora se declara ANTES de la primera llamada a `refreshMenu()`.
-- Se ha añadido una comprobación estática de regresión para evitar repetir el error.
-- Si fallan animaciones, seguimiento o componentes secundarios, el bucle intenta seguir dibujando la terraza, sin ocultar el canvas ni finalizar automáticamente la sesión VR.
-- Versión 2.9, caché nueva, enlaces al código actualizados. Conserva los dos escenarios, audio, vídeo, menú derecho y botón REC.
+**Cambios:** la portada se muestra como HTML estático y no inicia WebGL automáticamente. `Preparar estudio` importa Three.js y construye la escena solo cuando el usuario lo pide. Después, `Entrar solo en VR` solicita WebXR desde un segundo gesto, de forma compatible. La página alternativa `entrada-2-10.html` utiliza una dirección inédita para evitar entradas antiguas en caché. `recuperar-2-10.html` no utiliza dependencias externas. No se instala ningún nuevo Service Worker; el código intenta dar de baja los antiguos.
 
-## Instalación
-Sube TODO el contenido del ZIP a la RAÍZ del repositorio GitHub Pages. Espera a que termine la publicación y abre `https://lityrmail-arch.github.io/terraza-ny/?revision=29`.
+**Publicación:** extraer TODO el ZIP en la raíz del repositorio `terraza-ny`, incluyendo los HTML nuevos, `city-world.js`, ambos WebP y `main.js`.
 
-Debe aparecer «VERSIÓN 2.9». El estado debería indicar «Motor 2.9 iniciado correctamente». Si aparece otro error, guarda el texto literal para diagnóstico. Puedes comprobar primero «Entrar solo en VR» sin activar micrófono. Las grabaciones sí requieren permiso de micrófono.
+**Verificación:** abrir `https://lityrmail-arch.github.io/terraza-ny/recuperar-2-10.html`. Deberá aparecer el texto "Terraza NY · 2.10". Luego abrir el estudio con el enlace, pulsar `1 · Preparar estudio` y, cuando aparezca el indicador de preparación, pulsar `2 · Entrar solo en VR`. En sesiones de podcast, tras preparar, crear o unirse a la sala.
 
-## Verificado
-- `node --check` en `main.js`, `city-world.js` y `solo-seguro.js`.
-- Prueba estática específica del error de orden de inicialización.
-- Integridad del ZIP y recursos incluidos.
-
-## Sin verificar
-- Inicio inmersivo y rendimiento real en dos Quest 3; no se dispone de ellas en este entorno.
-- Compatibilidad de las grabaciones en cada configuración de Quest Browser.
+**Advertencias:** no se ha confirmado un inicio inmersivo real en Quest 3 ni una entrevista entre dos cascos. Las panorámicas 8K son opcionales. `solo-seguro.html` es un modo de diagnóstico y no graba audio ni vídeo.
