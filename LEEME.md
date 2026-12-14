@@ -1,18 +1,24 @@
-# Terraza NY 2.7 — Corrección de pantalla negra / entrada individual
-
-Esta versión responde al fallo confirmado de la 2.6: las escenas quedaban negras y el acceso individual dejó de funcionar.
+# Terraza NY · Podcast VR 2.8 — revisión de arranque e interfaz
 
 ## Cambios
-- La Ciudad 3D ya no es una dependencia obligatoria de arranque. Arranca siempre en Híbrido y se importa 3D solamente al seleccionarlo.
-- Si el archivo `city-world.js` falta o la ciudad falla al cargar, se conserva Híbrido y el botón individual permanece operativo.
-- Arranque por defecto con imagen 4K para bajar el uso inicial de memoria gráfica en Quest. Alta 8K disponible en opciones, de forma experimental.
-- Mientras carga la panorámica se ve cielo de reserva en lugar de una pantalla negra.
-- Las animaciones de ciudad 3D tienen aislamiento de fallos y pueden devolver al escenario híbrido.
-- El cambio de ambiente, los menús, micrófonos, mesa, avatares, grabaciones y realización se mantienen.
+- Interfaz visual renovada en tonos azul noche y dorado, botones grandes y opciones avanzadas plegables.
+- Acceso individual principal habilitado sin micrófono, y entrada alternativa «VR segura» que no depende de Three.js ni PeerJS.
+- `solo-seguro.html` / `solo-seguro.js`: panorama 4K WebXR independiente. Este modo es para revisar visualización y entrada, no para grabar podcasts.
+- Tests WebXR corregidos: ya no cargan archivos antiguos inexistentes.
+- La ciudad 3D se importa solamente bajo demanda y vuelve a Híbrido si falla.
+- Motor 3D principal sigue usando Three.js r160 desde CDN; si el CDN falla, el modo seguro funciona igualmente.
+- La panorámica 4K es el valor predeterminado; 8K experimental.
+- Revisión de mensajes de error y recuperación de caché.
 
 ## Instalación
-Sube **todo** el contenido del ZIP a la raíz del repositorio GitHub Pages, incluido `city-world.js`, ambos `.webp`, `main.js`, `index.html`, `sw.js`.
-Abre la aplicación con `?revision=27`, comprueba **2.7**, elige **Híbrido**, entra con el botón **2 · Entrar solo en VR**. El 3D se puede seleccionar después.
+Extrae el ZIP completo en la raíz de GitHub Pages. NO subas el ZIP como archivo único.
+Visita `https://lityrmail-arch.github.io/terraza-ny/?revision=28`.
 
-## Estado
-Comprobaciones de sintaxis y paquete realizadas. No se ha podido realizar una prueba en las gafas Meta Quest 3 desde este entorno.
+## Prueba recomendada
+1. Abre `solo-seguro.html` desde Quest Browser y pulsa «Entrar en VR»; la imagen debe verse 360º.
+2. Vuelve a `index.html` y comprueba versión 2.8.
+3. Usa «Entrar solo en VR»; el motor 3D debe mostrar mesa, asientos y skyline.
+4. Si falla, copia el mensaje de error de la interfaz y compártelo.
+
+## Verificaciones y limitaciones
+Se verifican sintaxis JS, presencia de archivos, HTML y paquete ZIP. Las Quest 3 reales, PeerJS y WebXR físico deben probarse en casco. No se garantiza que los fallos estén solucionados sin esa prueba.
