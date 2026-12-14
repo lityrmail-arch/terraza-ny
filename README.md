@@ -1,4 +1,4 @@
-# Terraza NY 4.8 · Podcast VR
+# Terraza NY 4.9 · Podcast VR
 
 Paquete completo, con raíz limpia y ambiente Brooklyn 3D por defecto. El acceso permanente ya no cambia con la versión.
 
@@ -7,7 +7,7 @@ Paquete completo, con raíz limpia y ambiente Brooklyn 3D por defecto. El acceso
 1. Guarda una copia de seguridad del repositorio `terraza-ny` y de tus grabaciones.
 2. Sustituye **el contenido publicado completo**, eliminando los archivos antiguos que no están en este paquete. Conserva la configuración de GitHub y la carpeta oculta `.git` si trabajas con Git local. No mezcles las versiones ni subas el ZIP sin descomprimir.
 3. Sube los cuatro archivos de raíz y las cinco carpetas manteniendo su estructura. Publica en la misma rama/carpeta de GitHub Pages que utilizabas antes.
-4. Abre https://lityrmail-arch.github.io/terraza-ny/ (o `index.html?revision=480`). Pulsa **Preparar estudio**, después entra en VR o crea una sala.
+4. Abre https://lityrmail-arch.github.io/terraza-ny/ (o `index.html?revision=490`). Pulsa **Preparar estudio**, después entra en VR o crea una sala.
 
 ## Organización
 
@@ -31,7 +31,7 @@ Los binarios externos no están incluidos: las dos descargas fallaron por resolu
 
 ## Pruebas y limitaciones
 
-Consulta `docs/CONTROL-DE-CALIDAD-4.8.md` y `docs/ASSETS-Y-LICENCIAS.md`. Los documentos del historial conservan las rutas y las afirmaciones de sus versiones originales, no son instrucciones de instalación actuales. El navegador de ensayo bloqueó la navegación local; no se validó el renderizado gráfico, FPS, grabación o WebRTC extremo a extremo en Quest 3. La escena no se presenta como fotorrealismo equivalente a Virtual Desktop.
+Consulta `docs/CONTROL-DE-CALIDAD-4.9.md` y `docs/CONTROL-DE-CALIDAD-4.8.md` y `docs/ASSETS-Y-LICENCIAS.md`. Los documentos del historial conservan las rutas y las afirmaciones de sus versiones originales, no son instrucciones de instalación actuales. El navegador de ensayo bloqueó la navegación local; no se validó el renderizado gráfico, FPS, grabación o WebRTC extremo a extremo en Quest 3. La escena no se presenta como fotorrealismo equivalente a Virtual Desktop.
 
 ## Importación local de modelos (4.8)
 
@@ -44,3 +44,6 @@ La imagen de iluminación ambiental se conserva como fuente común para el motor
 ## Captura real de la escena (4.8)
 
 Fuera de VR, después de **Preparar estudio**, abre **Diagnóstico y recuperación → Guardar captura real del escenario (PNG)**. Puedes girar la vista arrastrando sobre el lienzo antes de capturar. Se guarda el fotograma que realmente ha dibujado el motor a su resolución de escritorio, sin el menú HTML; no es una recreación generada. Durante una sesión inmersiva utiliza la captura nativa del visor. Si el motor o la ciudad fallan, el botón no debe fingir una captura válida. La codificación PNG se ha probado en Canvas 2D real y el contrato se ha probado con un lienzo simulado, pero no el fotograma WebGL de la aplicación.
+
+## Arranque protegido (4.9)
+Si se muestra «Failed to fetch dynamically imported module», verifica que `app/main.js`, `app/visibilidad.js` y `app/captura.js` estén publicados en la carpeta `app/` del repositorio (no dentro de otra carpeta ZIP). El inicio ahora verifica las respuestas HTTP y MIME de los módulos del ambiente seleccionado y prueba tres proveedores de Three.js r160. Los modelos GLB opcionales aún dependen de su propia conexión externa. Si el motor falla después de iniciar, recarga antes de reintentar. La entrada segura continúa disponible.

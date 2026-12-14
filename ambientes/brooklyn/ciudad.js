@@ -1,7 +1,7 @@
-import {buildShoreAtlas} from './reflejos.js?v=480';
-import {texturaBrooklyn} from './recursos.js?v=480';
-import {wrap, walkingRoute, plantedStep, solveLeg} from '../../app/visibilidad.js?v=480';
-/* Terraza NY 4.8 · 1 Hotel Brooklyn Bridge-inspired geography · ambiente principal 3D con materiales fotográficos
+import {buildShoreAtlas} from './reflejos.js?v=490';
+import {texturaBrooklyn} from './recursos.js?v=490';
+import {wrap, walkingRoute, plantedStep, solveLeg} from '../../app/visibilidad.js?v=490';
+/* Terraza NY 4.9 · 1 Hotel Brooklyn Bridge-inspired geography · ambiente principal 3D con materiales fotográficos
    Todo el paisaje, las calles, los vehículos y los peatones se generan como
    objetos tridimensionales: no utiliza el panorama fotográfico. Three.js r160. */
 export function createCityWorld(THREE) {
