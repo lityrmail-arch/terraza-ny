@@ -1,0 +1,11 @@
+# Control de calidad 4.8
+
+Base: paquete completo 4.7. Se mantiene la estructura de 4 archivos y 5 directorios principales. Se conserva el motor del podcast; los cambios en main.js se concentran en la captura de un fotograma y la actualización de referencias de versión.
+
+- Agua: atlas de ribera 2048 × 512 con mapas de color y emisión ya utilizados por las fachadas. Proyección por ojo, escala de textura por metros, recorte de losetas, seis secciones adicionales de dos torres, reflexión aproximada del tablero iluminado del puente, Fresnel de agua y estelas en V ligadas al sentido de cada ferri. Se eliminó la antigua tarjeta de estela que podía flotar o recubrir el casco. No se trata de reflejos físicamente exactos.
+- Importación: cuatro orientaciones horizontales; el coche se normaliza según su eje de longitud. Persistencia, prioridad y respaldo geométrico conservados. No hay nuevos binarios GLB externos: las consultas a CDN y la descarga de modelos no estuvieron disponibles.
+- Captura: guarda el lienzo del motor después de un render exitoso fuera de XR. No hace una segunda renderización. Rechaza un fallo de codificación; cancela si se entra en VR o se produce un error de render. El botón no está disponible hasta inicializar el motor.
+- Node: pruebas de rutas, selección/oclusiones/LOD, escena y animaciones simuladas, GLB, persistencia simulada, atlas y captura. Escena: 120 edificios, 28 coches, 32 peatones, 2 ferris. Atlas simulado: 114 volúmenes, 933 ventanas, 46 farolas. 1465 instancias dinámicas en vista completa, 653 en parcial, 812 en LOD lejano y 0 fuera de visión. No son mediciones GPU.
+- Mesa 25.0.7 / EGL 1.5: compilación y enlace de los shaders de agua extraídos del código, con declaraciones de atributos/uniformes estándar y sin los dos chunks de salida de Three.js (tone mapping/color space). No es una prueba completa de Three.js/WebGL.
+- Chromium: ejecución real de Canvas2D con una textura WebP original, un mapa de fachada y PNG de 2048 × 512. WebGL2 no disponible. La prueba de captura utiliza un atlas de prueba, NO un fotograma real del entorno B.
+- No se ha podido comprobar visualmente toda la ciudad, FPS, WebXR, WebRTC, audio/vídeo ni captura del entorno real en Quest 3. No se declara equivalencia de fotorrealismo con Virtual Desktop.

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {captureRenderedPNG} from '../../app/captura.js';
+const png=new Blob(['test'],{type:'image/png'});let saved;
+const canvas={width:1920,height:1080,toBlob(callback,type){assert.equal(type,'image/png');callback(png);}};
+assert.deepEqual(await captureRenderedPNG(canvas,{download(blob,name){saved={blob,name};},filename:'real.png'}),{width:1920,height:1080,bytes:4});
+assert.equal(saved.name,'real.png');assert.equal(saved.blob,png);
+await assert.rejects(captureRenderedPNG({...canvas,toBlob(cb){cb(null);}},{download(){throw Error('must not download');}}),/codificar/);
+await assert.rejects(captureRenderedPNG({...canvas,width:0},{}),/sin imagen/);
+await assert.rejects(captureRenderedPNG({...canvas,toBlob(){throw Error('SecurityError');}},{}),/SecurityError/);
+console.log('Captura PNG: dimensiones, codificación, nombre, lienzo vacío y errores comprobados con canvas simulado.');
