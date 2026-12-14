@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1119"><meta name="description" content="Estudio de podcast inmersivo en una terraza de Nueva York.">
-<title>Terraza NY · Podcast VR 2.11</title>
+<title>Terraza NY · Podcast VR 2.12</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#0b1119;--surface:#141d29;--line:#ffffff19;--ink:#f5f5f1;--muted:#abb8c8;--gold:#e4bc88;--accent:#f1d2a1;--teal:#a9dfc0;--danger:#ec7d82}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{overflow:hidden;background-image:linear-gradient(90deg,#08101cd9 0%,#08101c36 56%,#08101c60 100%),url('vista-inicio-v211.webp');background-position:center;background-size:cover}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{overflow:hidden;background-image:linear-gradient(90deg,#08101cd9 0%,#08101c36 56%,#08101c60 100%),url('ciudad-4k-nativa.webp');background-position:center;background-size:cover}
 canvas{display:block}body>canvas{position:fixed;inset:0;z-index:0;min-width:100%;min-height:100%}
 body:before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#07101b40 0%,transparent 35%,#07101b44 100%);z-index:1;pointer-events:none}
 [hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.047em;line-height:1.1;font-weight:670}h2{font-size:15px;font-weight:700}p{color:var(--muted)}.eyebrow{color:var(--gold);font-size:11px;font-weight:750;letter-spacing:.16em}.quiet{font-size:12px;color:var(--muted)}.flow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.stack{display:grid;gap:12px}
@@ -32,19 +32,19 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
 <div id="brand" aria-hidden="true"><b>TERRAZA NY</b><span>ESTUDIO INMERSIVO · MANHATTAN</span></div>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar panel</button>
 <main id="panel">
-<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.11</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
+<header><span class="eyebrow">PODCAST VR / VERSIÓN 2.12</span><h1 id="appTitle">Tu estudio sobre Nueva York.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
 <section id="lobby"><div class="secTitle"><span class="num">01</span> Sala de conversación</div><div class="flow"><button id="btnCrear" class="primary" disabled>Crear sala</button><input id="inpCodigo" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button id="btnUnir" disabled>Unirme</button></div></section>
 <div id="codigo" hidden></div>
-<div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div>
-<section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">Híbrido · terraza panorámica + ciudad viva</option><option value="city3d">Ciudad 3D · edificios, tráfico y personas</option></select><p id="worldState" aria-live="polite">Estudio todavía sin iniciar.</p><small>Se mantiene el mismo set y se sincroniza con tu invitado.</small></section>
-<div id="panoEstado" class="status" role="status" aria-live="polite">La vista de la ciudad se cargará al preparar el estudio.</div><div id="estado" class="status" role="status" aria-live="polite">Página cargada. Pulsa «1 · Preparar estudio» para activar los gráficos.</div>
-<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="solo-seguro.html?revision=211">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
+<div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div><div id="viewerInvite" hidden><p class="quiet">Enlace de público VR (solo escuchar y mirar):</p><input id="viewerLink" readonly style="width:100%;min-width:0;text-transform:none" aria-label="Acceso de espectadores"><button id="viewerCopy" class="soft" type="button">Copiar acceso del público</button></div>
+<section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">A · Fondo 4K nativo + ciudad por capas</option><option value="city3d">B · Ciudad 3D completa, tráfico y peatones</option></select><p id="worldState" aria-live="polite">Estudio todavía sin iniciar.</p><small>Se mantiene el mismo set y se sincroniza con tu invitado.</small></section>
+<div id="panoEstado" class="status" role="status" aria-live="polite">El render original 4K se cargará al preparar el estudio.</div><div id="estado" class="status" role="status" aria-live="polite">Página cargada. Pulsa «1 · Preparar estudio» para activar los gráficos.</div>
+<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="solo-seguro.html?revision=212">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
 <section id="participantControls"><div class="secTitle"><span class="num">03</span> Podcast y grabación</div><div id="vrslot"></div><button id="handsVR" class="soft">Entrar con manos (experimental)</button><a id="directorLink" hidden target="_blank" rel="noopener">Abrir realización en ordenador</a><button id="directorConnect" hidden>Conectar realización (sin micrófono)</button><div id="recordStatus" role="status">Sin grabación</div><div id="sala"><div class="flow" id="participantAudio"><button id="btnInicio" class="primary" disabled>● Iniciar audio</button><button id="btnFin" class="rec" disabled>■ Detener y guardar</button></div><div id="descargas"></div></div></section>
 <details id="videoOptions"><summary>Cámaras y vídeo</summary><div class="flow"><select id="cameraSelect" aria-label="Cámara"><option value="0">Plano general</option><option value="1">Anfitrión</option><option value="2">Invitado</option><option value="3">Subjetiva</option><option value="4">Automática · voz</option></select><span id="shotStatus"></span><select id="videoQuality" aria-label="Resolución de vídeo"><option value="720">720p</option><option value="1080">1080p</option></select><button id="videoStart">Grabar vídeo</button><button id="videoStop" disabled>Detener vídeo</button></div><label><input id="autoVideo" type="checkbox"> Grabar vídeo también al pulsar REC</label></details>
 <details><summary>Controles de Quest</summary><p>A (mando derecho) · iniciar/detener audio. X (mando izquierdo) · abrir menú. Gatillo · seleccionar objetos. El menú VR aparece a la derecha.</p><div class="flow"><button id="moodAtardecer" hidden>Atardecer</button><button id="moodNoche" class="soft">Noche</button><button id="panoIzq" hidden>↺</button><button id="panoDer" hidden>↻</button></div></details>
-<details><summary>Calidad del paisaje</summary><p>Empieza por 4K para comprobar estabilidad. 8K mejora el muestreo, pero no añade detalles originales a la imagen fuente.</p><div class="pills"><button id="qualitySafe">4K · estable</button><button id="qualityHigh">8K · experimental</button></div><p><a href="terraza-ny-nocturna-v211-8k.webp?revision=211" target="_blank" rel="noopener">Ver panorama 8K</a></p></details>
-<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="diagInfo">Motor aún sin preparar.</p><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="diagnostico.html?revision=211">Comprobar compatibilidad WebXR</a></p></details>
-<details><summary>Ver fotografía del escenario</summary><img src="vista-inicio-v211.webp" loading="lazy" alt="Panorámica 360° de la terraza de Nueva York"></details>
+<details><summary>Calidad del paisaje</summary><p>Empieza por 4K para comprobar estabilidad. Solo usamos el fondo 4K original renderizado a 4096 × 2048. No ampliamos una foto a 8K.</p><div class="pills"><button id="qualitySafe">4K · estable</button><button id="qualityHigh" hidden disabled>4K nativo · único origen</button></div><p><a href="ciudad-4k-nativa.webp?revision=212" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
+<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="diagInfo">Motor aún sin preparar.</p><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="diagnostico.html?revision=212">Comprobar compatibilidad WebXR</a></p></details>
+<details><summary>Ver imagen 4K del escenario</summary><img src="ciudad-4k-nativa.webp" loading="lazy" alt="Panorámica 360° de la terraza de Nueva York"></details>
 </main>
 <script>
 (function(){
@@ -66,7 +66,8 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
     report('Error del motor: '+(e.reason?.message||e.reason||'desconocido')+'. Entrada segura disponible.',true);
   });
   const params=new URLSearchParams(location.search);
-  const director=params.get('modo')==='realizacion';
+  $('viewerCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('viewerLink').value);report('Enlace del público copiado.');}catch(e){$('viewerLink').select();report('Selecciona y copia el enlace para el público.',true);}};
+  const director=params.get('modo')==='realizacion';const spectator=params.get('modo')==='espectador';
   if(director){
     document.body.classList.add('director');
     $('appTitle').textContent='Realización del podcast';
@@ -74,7 +75,7 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
     $('videoOptions').open=true;
     $('btnPrueba').hidden=true;
     $('safeVRLink').hidden=true;
-  }else if(params.get('sala')){
+  }else if(spectator){$('appTitle').textContent='Estás en el público del podcast';$('intro').textContent='Sin micrófono: recibirás avatares, ciudad 3D y audio en directo.';$('btnPrueba').textContent='Entrar como espectador VR';$('videoOptions').hidden=true;}else if(params.get('sala')){
     $('intro').textContent='Tienes una invitación. Prepara el estudio y después pulsa «Unirme». No necesitas entrar primero en VR.';
   }
   // Evitar que SW antiguos mezclen el HTML de una versión con JS de otra.
@@ -91,24 +92,24 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
     loading=true;prepare.disabled=true;prepare.textContent='Preparando estudio…';
     report('Cargando el motor gráfico… Si falla, el menú seguirá visible.');
     try{
-      await import('./main.js?v=211');
+      await import('./main.js?v=212');
       if(!window.__terrazaMainReady)throw new Error('El motor no finalizó la inicialización');
       loaded=true;
       prepare.textContent='✓ Estudio preparado';
       prepare.classList.remove('primary');prepare.classList.add('soft');
       if(!director){enter.disabled=false;enter.focus();}
-      report('Motor 2.11 listo. Ya puedes entrar solo en VR o crear la sala.');
+      report('Motor 2.12 listo. Ya puedes entrar solo en VR o crear la sala.');
     }catch(e){
       prepare.disabled=false;prepare.textContent='Reintentar preparación';
       report('No se pudo preparar el estudio: '+(e.message||e)+'. La entrada VR segura está disponible.',true);
-      console.error('Terraza NY 2.11:',e);
+      console.error('Terraza NY 2.12:',e);
     }finally{loading=false;}
   });
   // Botón principal bloqueado hasta estar preparado: nunca redirige silenciosamente.
   enter.addEventListener('click',()=>{
     if(!window.__terrazaMainReady)report('Primero pulsa «Preparar estudio».',true);
   });
-  for(const [id,q] of [['qualitySafe','estable'],['qualityHigh','alta']]){
+  for(const [id,q] of [['qualitySafe','estable']]){
     $(id).onclick=()=>{const u=new URL(location.href);u.searchParams.set('calidad',q);u.searchParams.set('revision','211');location.assign(u.href);};
   }
   $('btnResetCache').onclick=async()=>{

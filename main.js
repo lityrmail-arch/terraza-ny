@@ -7,10 +7,11 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.11';
+const VERSION = '2.12';
+const spectator = new URLSearchParams(location.search).get('modo') === 'espectador';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'terraza-ny-nocturna-v211-8k.webp?revision=211';
-const PANORAMA_LIGERA = 'terraza-ny-nocturna-v211-4k.webp?revision=211';
+const PANORAMA_ALTA = 'ciudad-4k-nativa.webp?revision=212';
+const PANORAMA_LIGERA = 'ciudad-4k-nativa.webp?revision=212';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -24,8 +25,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
 // Arranque ligero: el 8K queda opcional para no saturar la memoria de Quest.
-const request8K = new URLSearchParams(location.search).get('calidad') === 'alta';
-const PANORAMA_INTEGRADO = request8K && renderer.capabilities.maxTextureSize >= 8192 ? PANORAMA_ALTA : PANORAMA_LIGERA;
+const PANORAMA_INTEGRADO = PANORAMA_LIGERA; // 4096 x 2048: render nativo, sin reescalar fotos.
 document.body.prepend(renderer.domElement);
 renderer.domElement.addEventListener('webglcontextlost', e=>{e.preventDefault(); $('estado').textContent='La GPU perdió el contexto gráfico. Sal de VR, elige Híbrido y recarga.'; $('estado').classList.add('warn');});
 
@@ -43,6 +43,7 @@ camera.position.set(0, 1.2, 0); // vista de escritorio (sentado); en VR lo sobre
 const SEATS = {
   host:  { pos: new THREE.Vector3(0, 0, 1.1),  rotY: 0 },
   guest: { pos: new THREE.Vector3(0, 0, -1.1), rotY: Math.PI },
+  spectator: { pos: new THREE.Vector3(2.5, 0, 2.4), rotY: 0.8 },
 };
 let myRole = 'host';
 function placeRig(role) {
@@ -163,9 +164,9 @@ function installPano(tex) {
   stars.visible=false;
   $('moodNoche').textContent='Terraza · Noche 360°';
   const mark=$('panoEstado');
-  if(mark){mark.textContent='✓ Panorama listo · '+(tex.image?.width||'—')+' × '+(tex.image?.height||'—')+' · v2.10';mark.classList.add('ready');}
+  if(mark){mark.textContent='✓ Panorama listo · '+(tex.image?.width||'—')+' × '+(tex.image?.height||'—')+' · v2.12';mark.classList.add('ready');}
   setMood(currentMood,true);
-  setEstado('Ambiente '+(worldMode==='city3d'?'Ciudad 3D':'Híbrido')+' preparado. Puedes entrar en VR.');
+  setEstado('Paisaje 4096 × 2048 listo. Puedes comparar A (capas) y B (3D).');
 }
 function failPano(e){
   console.error('No se pudo decodificar el panorama integrado',e);
@@ -316,6 +317,7 @@ function movePanoramaLights(t){
 }
 // Variante C: carga BAJO DEMANDA. Si falla, el híbrido y la entrada individual siguen activos.
 let cityWorld = null, cityLoading = null;
+let layeredWorld = null, layeredLoading = null;
 let worldMode = 'hybrid'; // Arranque garantizado sin cargar el módulo opcional de ciudad 3D.
 let worldModeReady = false;
 let menuReady = false;
@@ -323,8 +325,9 @@ const emptyStats = {buildings:'—',vehicles:'—',pedestrians:'—'};
 function applyWorldMode(){
   const threeD = worldMode==='city3d' && !!cityWorld;
   if(cityWorld)cityWorld.group.visible = threeD;
+  if(layeredWorld)layeredWorld.group.visible = !threeD;
   if(panoMesh)panoMesh.visible = !threeD;
-  panTraffic.visible = !threeD && !!panoMesh;
+  panTraffic.visible = !threeD && !!panoMesh && !layeredWorld;
   // En ausencia de foto o durante la carga 3D, mostrar cielo en lugar de negro.
   sky.visible = threeD || !panoMesh; // Cielo visible mientras se carga la imagen
   stars.visible = threeD || !panoMesh;
@@ -338,13 +341,23 @@ function applyWorldMode(){
     pic.classList.toggle('ready',threeD||!!panoMesh);
   }
   const st=cityWorld?.stats || emptyStats;
-  const pill=$('worldState');if(pill)pill.textContent=threeD?'Ciudad 3D · '+st.buildings+' edificios · '+st.vehicles+' coches · '+st.pedestrians+' personas':worldMode==='city3d'?'Ciudad 3D cargando (el podcast continúa disponible)':'Híbrido · panorama con tráfico animado';
+  const pill=$('worldState');if(pill)pill.textContent=threeD?'B · Ciudad 3D · '+st.buildings+' edificios · '+st.vehicles+' coches · '+st.pedestrians+' peatones':worldMode==='city3d'?'B · Ciudad 3D cargando (el podcast sigue disponible)':'A · Ciudad 4K nativa + barandilla recta + 3 bandas de profundidad';
   if(menuReady)refreshMenu();
+}
+async function loadLayeredWorld(){
+  if(layeredWorld)return layeredWorld;
+  if(layeredLoading)return layeredLoading;
+  layeredLoading=import('./layered-world.js?v=212').then(mod=>{
+    layeredWorld=mod.createLayeredWorld(THREE);scene.add(layeredWorld.group);applyWorldMode();
+    return layeredWorld;
+  }).catch(e=>{console.error('A: no se pudo cargar profundidad por capas:',e);setEstado('A: falló el relieve; sigue disponible la imagen y el podcast.',true);return null;})
+    .finally(()=>{layeredLoading=null;});
+  return layeredLoading;
 }
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=211').then(mod=>{
+  cityLoading = import('./city-world.js?v=212').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -367,14 +380,16 @@ function setWorldMode(next,fromRemote=false){
   if(next==='city3d'&&!cityWorld){
     setEstado('Preparando Ciudad 3D. La entrada individual permanece disponible.');
     loadCityWorld();
-  }else if(worldModeReady)setEstado(next==='city3d'?'Ciudad 3D activada.':'Ambiente híbrido activado.');
+  }else if(worldModeReady)setEstado(next==='city3d'?'B: Ciudad 3D activada.':'A: fondo 4K y ciudad por capas activados.');
   if(!fromRemote)send({t:'world',mode:worldMode});
 }
 $('worldModeSelect').addEventListener('change', e=>setWorldMode(e.target.value));
 worldModeReady=true;
 applyWorldMode();
+loadLayeredWorld(); // Solo un módulo ligero. Si falla, no bloquea Entrar solo.
 // Ciudad 3D solo se inicializa desde el selector, después de arrancar en híbrido.
-function moveTraffic(t){if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('Animación 3D desactivada:',e);worldMode='hybrid';applyWorldMode();setEstado('La ciudad 3D tuvo un error. Volví al híbrido para mantener la sesión.',true);}}}
+function moveTraffic(t){if(layeredWorld?.group.visible)try{layeredWorld.update(t);}catch(e){console.warn('Tráfico A:',e);}
+if(cityWorld?.group.visible){try{cityWorld.update(t);}catch(e){console.error('Animación 3D desactivada:',e);worldMode='hybrid';applyWorldMode();setEstado('La ciudad 3D tuvo un error. Volví al híbrido para mantener la sesión.',true);}}}
 
 /* ---------- Modo único: terraza nocturna de la imagen 360° ---------- */
 const MOODS={noche:{top:0x080d19,horizon:0x18213a,bottom:0x0a0e18,sunCol:0x000000,sunAmt:0}};
@@ -386,7 +401,7 @@ function setMood(name,fromRemote=false){
  skyMat.uniforms.sunCol.value.set(0x000000);
  skyMat.uniforms.sunAmt.value=0;
  applyWorldMode();
- $('panoIzq').hidden=$('panoDer').hidden=worldMode==='city3d'||!panoMesh;
+ $('panoIzq').hidden=$('panoDer').hidden=worldMode==='city3d'||!!layeredWorld||!panoMesh;
  if(!fromRemote)send({t:'mood',m:'noche'});
 }
 function skylineFallback(){ /* No buildings are generated in 3D. */ }
@@ -416,6 +431,8 @@ const remote = makeAvatar(0x3b6ea5);
 const localAvatar = makeAvatar(0x59473e); scene.add(localAvatar);
 const director = new URLSearchParams(location.search).get('modo')==='realizacion';
 const observers = new Set();
+const spectators = new Set();
+const audienceCalls = new Map();
 let observerConn, observerCall;
 const subjectCam=new THREE.PerspectiveCamera(70,16/9,.05,1200);
 const studioCam = new THREE.PerspectiveCamera(48,16/9,.05,1200);
@@ -475,7 +492,14 @@ let localStream = null, remoteStream = null, audioCtx = null;
 const remoteAudioEl = new Audio(); remoteAudioEl.autoplay = true;
 
 function setEstado(txt, warn = false) { const e = $('estado'); e.textContent = txt; e.classList.toggle('warn', warn); }
-function send(obj) { if (conn && conn.open) conn.send(obj); if(director && obj.t==='world' && observerConn?.open)observerConn.send(obj); if(obj.t==='pose' || obj.t==='mood' || obj.t==='pano' || obj.t==='world') for(const c of observers) if(c.open)c.send({...obj,role:'host'}); }
+function send(obj) {
+ if (conn && conn.open) conn.send(obj);
+ if(director && obj.t==='world' && observerConn?.open)observerConn.send(obj);
+ if(['pose','mood','pano','world'].includes(obj.t)) {
+  for(const c of observers) if(c.open)c.send({...obj,role:'host'});
+  for(const c of spectators) if(c.open)c.send({...obj,role:'host'});
+ }
+}
 
 async function getMic() {
   if (localStream) { if(audioCtx?.state==='suspended')await audioCtx.resume(); return localStream; }
@@ -528,6 +552,7 @@ $('btnActivarMicro').onclick = async () => {
   catch(e) { setEstado('No se pudo activar el micrófono: ' + (e.message||e),true); }
 };
 $('btnPrueba').onclick = () => {
+  if(spectator)return enterVR(false);
   if (conn?.open) return setEstado('Hay un invitado conectado. Usa Entrar en VR (sala) para no cortar la entrevista.', true);
   enterVR(true);
 };
@@ -583,9 +608,49 @@ function wireCall(c) {
   call.on('error', (e) => setEstado('Error de voz: ' + e, true));
 }
 
+// Público VR: solo recibe poses, paisaje y audio. No activa micrófono ni manda poses.
+async function connectSpectator(){
+  const code=salaParam || $('inpCodigo').value.trim().toUpperCase();
+  if(code.length!==8)return setEstado('El enlace de espectador debe contener un código de sala de 8 caracteres.',true);
+  try{await loadPeer();}catch(e){return setEstado('Error de conexión al directo: '+e.message,true);}
+  if(peer)return;
+  placeRig('spectator');
+  peer=new Peer();
+  peer.on('open',()=>{
+    const c=peer.connect(ID_PREFIX+code,{reliable:true,metadata:{spectator:true}});
+    observerConn=c;
+    c.on('open',()=>{setEstado('Conectado como público. Entra en VR y mira alrededor: sonido y avatares en directo.');$('btnPrueba').disabled=false;});
+    c.on('data',d=>{
+      if(d?.t==='pose') {const av=d.role==='host'?localAvatar:remote;av.visible=true;applyRemotePose(d,av,d.role);}
+      else if(d?.t==='full')setEstado(d.message||'La sala está llena.',true);
+      else if(d?.t==='world')setWorldMode(d.mode,true);
+      else if(d?.t==='pano')setPanoYaw(d.y,true);
+    });
+    c.on('close',()=>setEstado('La retransmisión ha terminado o se desconectó el anfitrión.',true));
+  });
+  peer.on('call',c=>{
+    if(c.peer!==ID_PREFIX+code){c.close();return;}
+    c.answer();
+    c.on('stream',st=>{remoteStream=st;remoteAudioEl.srcObject=st;remoteAudioEl.play().catch(()=>setEstado('Audio recibido. Pulsa conectar nuevamente si el navegador bloquea la reproducción.',true));});
+  });
+  peer.on('error',e=>setEstado('No se pudo conectar al directo: '+(e.message||e.type),true));
+}
+if(spectator){
+  placeRig('spectator');
+  $('lobby').hidden=true;$('vrslot').hidden=true;$('handsVR').hidden=true;
+  $('btnCrear').hidden=true;$('btnUnir').hidden=true;
+  $('btnActivarMicro').hidden=true;
+  $('btnInicio').hidden=true;$('btnFin').hidden=true;
+  $('videoOptions').hidden=true;$('participantAudio').hidden=true;
+  $('btnPrueba').textContent='Entrar como espectador VR';
+  $('viewerConnect').hidden=false;
+  $('viewerConnect').onclick=connectSpectator;
+  $('btnPrueba').onclick=()=>enterVR(false);
+}
+
 // Quien abre el enlace sin «?sala=» es el anfitrión: su navegador es quien abre la sala
 // y genera el enlace de invitación. Quien abre el enlace de invitación entra directo.
-if (salaParam) {
+if (salaParam && !spectator) {
   document.querySelector('.soloStart').hidden=true;
   $('btnCrear').hidden = true;
   $('inpCodigo').value = salaParam; $('inpCodigo').hidden = true;
@@ -595,6 +660,7 @@ if (salaParam) {
 }
 
 $('btnCrear').onclick = async () => {
+  if(spectator)return;
   try { await getMic(); } catch { return setEstado('Necesito permiso de micrófono para continuar.', true); }
   try { await loadPeer(); } catch(e) { return setEstado(e.message, true); }
   if (peer) peer.destroy();
@@ -606,10 +672,24 @@ $('btnCrear').onclick = async () => {
     const link = location.origin + location.pathname + '?sala=' + code;
     $('codigo').hidden = false; $('codigo').textContent = code;
     $('enlace').value = link; $('directorLink').href=link+'&modo=realizacion'; $('directorLink').hidden=false; $('invitar').hidden = false;
+    const audienceLink=$('viewerLink');if(audienceLink){audienceLink.value=link+'&modo=espectador';$('viewerInvite').hidden=false;}
     setEstado('Sala abierta. Manda el enlace a la otra persona y espera…');
     $('lobby').hidden = true;
   });
-  peer.on('connection', c=>{if(c.metadata?.director){if(observers.size){c.close();return;} observers.add(c);c.on('data',d=>{if(d?.t==='world'){setWorldMode(d.mode);}});c.on('close',()=>observers.delete(c));c.on('open',()=>{c.send({t:'mood',m:currentMood});c.send({t:'pano',y:panoYaw});c.send({t:'world',mode:worldMode});});}else wireConn(c);});
+  peer.on('connection', c=>{
+    if(c.metadata?.spectator){
+      // Limitamos a cuatro espectadores P2P en esta prueba: no hay servidor de retransmisión.
+      if(spectators.size>=4){c.on('open',()=>c.send({t:'full',message:'Aforo P2P lleno (máximo cuatro).'}));c.on('open',()=>c.close());return;}
+      spectators.add(c);
+      c.on('open',()=>{c.send({t:'world',mode:worldMode});c.send({t:'pano',y:panoYaw});c.send({t:'mood',m:currentMood});});
+      c.on('close',()=>{spectators.delete(c);const st=audienceCalls.get(c);if(st){st.call?.close();st.nodes.forEach(n=>n.disconnect());audienceCalls.delete(c);}});
+    }else if(c.metadata?.director){
+      if(observers.size){c.close();return;} observers.add(c);
+      c.on('data',d=>{if(d?.t==='world'){setWorldMode(d.mode);}});
+      c.on('close',()=>observers.delete(c));
+      c.on('open',()=>{c.send({t:'mood',m:currentMood});c.send({t:'pano',y:panoYaw});c.send({t:'world',mode:worldMode});});
+    }else wireConn(c);
+  });
   peer.on('call', (c) => { if (call || (conn && conn.peer !== c.peer)) { c.close(); return; } c.answer(localStream); wireCall(c); });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
   peer.on('error', (e) => {
@@ -620,6 +700,7 @@ $('btnCrear').onclick = async () => {
 };
 
 $('btnUnir').onclick = async () => {
+  if(spectator)return;
   const code = $('inpCodigo').value.trim().toUpperCase();
   if (code.length !== 8) return setEstado('Escribe el código de 8 caracteres.', true);
   try { await getMic(); } catch { return setEstado('Necesito permiso de micrófono para continuar.', true); }
@@ -687,7 +768,7 @@ function onData(d) {
   if(!d||typeof d!=='object'||typeof d.t!=='string')return;
   if (d.t === 'rec-start') startRec();
   else if (d.t === 'rec-stop') endSession();
-  else if (d.t === 'pose') {applyRemotePose(d); if(myRole==='host')for(const c of observers)if(c.open)c.send({...d,role:'guest'});}
+  else if (d.t === 'pose') {applyRemotePose(d); if(myRole==='host'){for(const c of observers)if(c.open)c.send({...d,role:'guest'});for(const c of spectators)if(c.open)c.send({...d,role:'guest'});}}
   else if (d.t === 'mood') setMood(d.m, true);
   else if (d.t === 'pano') setPanoYaw(d.y, true);
   else if (d.t === 'world') {setWorldMode(d.mode,true); if(myRole==='host'){for(const o of observers)if(o.open)o.send(d);}}
@@ -780,6 +861,7 @@ function renderDownloads() {
 }
 let micRequestInProgress=false;
 function toggleRec() {
+  if(spectator){setEstado('El público no puede grabar ni controlar los micrófonos del podcast.',true);return;}
   if(rec.on){endSession(); if(remoteStream)send({t:'rec-stop'});refreshMenu();return;}
   if(rec.saving){drawBoard('Guardando toma…',false);return;}
   // Si el usuario pulsa REC por primera vez, intentamos pedir el micro directamente.
@@ -837,7 +919,7 @@ function refreshMenu(){
  g.font='24px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';
  g.fillText(rec.on?'● Grabando audio':videoRec?'● Grabando vídeo':'Listo para grabar',44,141);
  const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo',
-   worldMode==='hybrid'?'Cambiar a Ciudad 3D':'Cambiar a Híbrido',
+   worldMode==='hybrid'?'B · Ciudad 3D completa':'A · Capas 3D y fondo 4K',
    'Recentrar asiento','Volver a la terraza','Salir de VR'];
  menuRows.forEach(([key,y],i)=>{
    g.fillStyle=i===0?(rec.on?'#802e3a':'#493b2c'):'#29313b';
@@ -855,7 +937,7 @@ const menuButtonTex=new THREE.CanvasTexture(menuButtonCanvas);menuButtonTex.colo
 const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));menuAnchor.add(menuButton);menuButton.position.set(.66,1.02,-.34);menuButton.rotation.y=-0.86;menuButton.visible=false;
 menuReady=true;refreshMenu();
 function toggleMenu(){menu.visible=!menu.visible;menuNotice='';refreshMenu();}
-function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='world')setWorldMode(worldMode==='hybrid'?'city3d':'hybrid');if(key==='recenter')requestSeatRecenter();if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
+function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'&&!spectator){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='world')setWorldMode(worldMode==='hybrid'?'city3d':'hybrid');if(key==='recenter')requestSeatRecenter();if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
 let lastAction=0;
 const inputTriggerDown=[false,false],inputADown=[false,false];
 let controllersSeen=0,lastControllerName='ninguno';
@@ -971,7 +1053,7 @@ let lastUiStatus=0;
 
 function mixedAudio(streams){const dest=audioCtx.createMediaStreamDestination();const nodes=streams.filter(Boolean).map(s=>{const n=audioCtx.createMediaStreamSource(s);const gain=audioCtx.createGain();gain.gain.value=.7;n.connect(gain).connect(dest);return n;});return {dest,nodes};}
 async function connectDirector(){if(peer)return;await loadPeer();audioCtx=new AudioContext();await audioCtx.resume();peer=new Peer();peer.on('open',()=>{observerConn=peer.connect(ID_PREFIX+salaParam,{reliable:true,metadata:{director:true}});observerConn.on('open',()=>setEstado('Realización conectada; esperando voces.'));observerConn.on('data',d=>{if(d.t==='pose'){const av=d.role==='host'?localAvatar:remote;av.visible=true;applyRemotePose(d,av,d.role);}else onData(d);});observerConn.on('close',()=>{stopVideo();setEstado('Sala cerrada.',true);});});peer.on('call',c=>{if(c.peer!==ID_PREFIX+salaParam){c.close();return;}c.answer();c.on('stream',s=>{remoteStream=s;remoteAudioEl.srcObject=s;remoteAudioEl.play().catch(()=>{});setEstado('Realización: audio recibido.');});});peer.on('error',e=>setEstado(e.message,true));}
-function startVideo(){if(videoRec)return;try{if(!audioCtx||(!remoteStream&&!localStream))throw Error('Activa el micrófono o conecta el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.outputColorSpace=renderer.outputColorSpace;captureRenderer.toneMapping=renderer.toneMapping;captureRenderer.toneMappingExposure=renderer.toneMappingExposure;captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{const blob=new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'});if(blob.size)downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(blob),size:blob.size});else setEstado('La grabación de vídeo terminó sin datos.',true);renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;$('videoStop').disabled=true;};videoRec.onerror=e=>setEstado('Error grabando vídeo: '+(e.error?.message||'revisa espacio'),true);videoRec.start(1000);$('videoStart').disabled=true;$('videoStop').disabled=false;setEstado('Grabando vídeo. Si Quest pierde fluidez, usa 720p o realiza desde el PC.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
+function startVideo(){if(spectator)return setEstado('El modo público no puede grabar.',true);if(videoRec)return;try{if(!audioCtx||(!remoteStream&&!localStream))throw Error('Activa el micrófono o conecta el audio de la sala.');audioCtx.resume();captureRenderer=new THREE.WebGLRenderer({antialias:true});const hd=$('videoQuality').value==='1080';captureRenderer.outputColorSpace=renderer.outputColorSpace;captureRenderer.toneMapping=renderer.toneMapping;captureRenderer.toneMappingExposure=renderer.toneMappingExposure;captureRenderer.setSize(hd?1920:1280,hd?1080:720);const mix=mixedAudio(director?[remoteStream]:[localStream,remoteStream]);videoNodes=mix.nodes;const stream=captureRenderer.domElement.captureStream(30);videoTracks=[...stream.getTracks(),...mix.dest.stream.getTracks()];const combined=new MediaStream(videoTracks);const mime=['video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));videoRec=new MediaRecorder(combined,mime?{mimeType:mime,videoBitsPerSecond:4000000}:undefined);videoChunks=[];videoRec.ondataavailable=e=>{if(e.data.size)videoChunks.push(e.data);};videoRec.onstop=()=>{const blob=new Blob(videoChunks,{type:videoRec.mimeType||'video/webm'});if(blob.size)downloads.push({name:'podcast-video-'+Date.now()+'.webm',url:URL.createObjectURL(blob),size:blob.size});else setEstado('La grabación de vídeo terminó sin datos.',true);renderDownloads();videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer.dispose();captureRenderer=null;videoRec=null;$('videoStart').disabled=false;$('videoStop').disabled=true;};videoRec.onerror=e=>setEstado('Error grabando vídeo: '+(e.error?.message||'revisa espacio'),true);videoRec.start(1000);$('videoStart').disabled=true;$('videoStop').disabled=false;setEstado('Grabando vídeo. Si Quest pierde fluidez, usa 720p o realiza desde el PC.');}catch(e){videoTracks.forEach(t=>t.stop());videoNodes.forEach(n=>n.disconnect());captureRenderer?.dispose();captureRenderer=null;videoRec=null;setEstado(e.message,true);}}
 function stopVideo(){if(videoRec?.state==='recording'){try{videoRec.requestData();}catch{}videoRec.stop();$('videoStop').disabled=true;}}
 $('videoStart').onclick=startVideo;$('videoStop').onclick=stopVideo;
 if(director){$('cameraSelect').querySelector('[value="3"]').disabled=true;$('lobby').hidden=true;$('btnPrueba').hidden=true;$('vrslot').hidden=true;$('handsVR').hidden=true;$('directorConnect').hidden=false;$('directorConnect').onclick=()=>connectDirector().catch(e=>setEstado(e.message,true));}
@@ -987,9 +1069,18 @@ renderer.setAnimationLoop((time, frame) => {
   fpsCount++;if(now-fpsStart>1200){fpsEstimate=Math.round(fpsCount*1000/(now-fpsStart));if(renderer.xr.isPresenting||!director)fpsByMode[worldMode]=fpsEstimate;fpsCount=0;fpsStart=now;}
   if(now-diagLast>1200){diagLast=now;const d=$('diagInfo');if(d){const src=renderer.xr.getSession()?.inputSources||[];const gp=[...src].filter(x=>x.gamepad);d.textContent='Motor '+VERSION+' · Ambiente '+(worldMode==='hybrid'?'Híbrido':'Ciudad 3D')+' · Imagen '+(panoMesh?'OK':'CARGANDO')+' · Asiento '+seatCalibrationDescription+' · Micrófono '+(localStream?'OK':'PENDIENTE')+' · Mandos '+gp.length+' · '+fpsEstimate+' FPS · Híbrido '+(fpsByMode.hybrid??'—')+' / 3D '+(fpsByMode.city3d??'—')+' (vista actual)';}}
   moveTraffic(time);movePanoramaLights(time);updateMenu();autoCamera(now);if(now-lastUiStatus>500){lastUiStatus=now;const sec=rec.on?Math.floor((performance.now()-rec.t0)/1000):0;const label=rec.on?'● Audio '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'):rec.saving?'Guardando audio…':'Sin grabación de audio';$('recordStatus').textContent=label+(videoRec?' · Vídeo activo':'');}
-  if(!director){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
+  if(!director&&!spectator){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
+  if(myRole==='host'&&peer&&localStream&&remoteStream&&spectators.size){
+    for(const c of spectators){
+      if(!c.open||audienceCalls.has(c))continue;
+      try{const mix=mixedAudio([localStream,remoteStream]);const call=peer.call(c.peer,mix.dest.stream);
+        audienceCalls.set(c,{call,nodes:mix.nodes});
+        call?.on('close',()=>{const item=audienceCalls.get(c);item?.nodes.forEach(n=>n.disconnect());audienceCalls.delete(c);});
+      }catch(e){console.warn('Audio de público:',e);}
+    }
+  }
   if(!director && myRole==='host' && observers.size && remoteStream && localStream && !observerCall){const c=[...observers].find(c=>c.open);if(c){observerMix=mixedAudio([localStream,remoteStream]);observerCall=peer.call(c.peer,observerMix.dest.stream);observerCall?.on('close',()=>{observerCall=null;observerMix.nodes.forEach(n=>n.disconnect());});}}
-  if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();const mv=menu.visible,bv=menuButton.visible,cv=ctrls.map(c=>c.visible),fv=ownFingers.flat().map(m=>m.visible);menu.visible=false;menuButton.visible=false;ctrls.forEach(c=>c.visible=false);ownFingers.flat().forEach(m=>m.visible=false);captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);menu.visible=mv;menuButton.visible=bv;ctrls.forEach((c,i)=>c.visible=cv[i]);ownFingers.flat().forEach((m,i)=>m.visible=fv[i]);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director)localAvatar.visible=false;}
+  if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();const mv=menu.visible,bv=menuButton.visible,cv=ctrls.map(c=>c.visible),fv=ownFingers.flat().map(m=>m.visible);menu.visible=false;menuButton.visible=false;ctrls.forEach(c=>c.visible=false);ownFingers.flat().forEach(m=>m.visible=false);captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);menu.visible=mv;menuButton.visible=bv;ctrls.forEach((c,i)=>c.visible=cv[i]);ownFingers.flat().forEach((m,i)=>m.visible=fv[i]);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director&&!spectator)localAvatar.visible=false;}
   if (rec.on && now - lastBoard > 500) {
     lastBoard = now;
     const s = Math.floor((now - rec.t0) / 1000);
@@ -1018,7 +1109,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado('Motor 2.11 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
+setEstado(spectator?'Motor 2.12 listo. Pulsa «Conectar al directo».':'Motor 2.12 listo. A: profundidad por capas; B: ciudad completamente 3D.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));
