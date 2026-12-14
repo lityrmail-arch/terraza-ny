@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terraza NY · Podcast VR 2.4</title>
+<title>Terraza NY · Podcast VR 2.6</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e1020">
 <link rel="icon" href="icon-192.png">
@@ -13,7 +13,7 @@
 #panel{left:auto;right:16px;top:64px;bottom:auto;max-height:calc(100dvh - 80px)}
 #panelToggle{left:auto;right:16px}
 @media(max-width:480px){#panel{right:12px;width:calc(100% - 24px);max-height:calc(100dvh - 80px)}#panelToggle{right:12px}}
-</style>
+.worldPicker{border:1px solid #e9c28b45;padding:12px;border-radius:12px;margin:12px 0;background:#ffffff08}.worldPicker label{color:var(--accent);font-weight:650;margin-bottom:7px}.worldPicker select{width:100%;font-size:14px}.worldPicker p{color:var(--ok);font-weight:600;margin:8px 0 3px}.worldPicker small{display:block;color:var(--muted);line-height:1.4}body.director .worldPicker{border-color:#ffffff30}</style>
 
 <script type="importmap">
 { "imports": {
@@ -25,8 +25,8 @@
 <body>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar controles</button>
 <div id="panel">
-  <div class="eyebrow">PODCAST VR · 2.4</div><h1 id="appTitle">Terraza NY</h1>
-  <details style="margin:6px 0"><summary>Ver fotografía del escenario</summary><img src="terraza-360-v24.webp" loading="lazy" alt="Imagen panorámica nocturna utilizada como fondo del escenario" style="width:100%;border-radius:8px"><p>Terraza, barandillas, plantas, suelo y ciudad están en una sola panorámica. Solo la mesa, los dos asientos, los micrófonos y los avatares son 3D.</p></details><p id="intro">Terraza fotográfica 360° con ciudad animada sutilmente, mesa y dos asientos virtuales. Activa primero el micrófono si vas a grabar a solas.</p>
+  <div class="eyebrow">PODCAST VR · 2.6</div><h1 id="appTitle">Terraza NY</h1>
+  <details style="margin:6px 0"><summary>Ver fotografía del escenario</summary><img src="terraza-360-v25.webp" loading="lazy" alt="Imagen panorámica nocturna utilizada como fondo del escenario" style="width:100%;border-radius:8px"><p>En el modo Híbrido, terraza y skyline vienen de una panorámica; en Ciudad 3D, se dibujan suelo, cristal, edificios, tráfico y peatones. Mesa, sillones, micrófonos y avatares se comparten.</p></details><p id="intro">Dos ambientaciones para comparar en Quest 3: Híbrido (panorama y tráfico) o Ciudad 3D completa (edificios, coches y peatones). El podcast funciona igual en ambas.</p>
 
   <div id="lobby">
     <div class="row">
@@ -45,11 +45,11 @@
       <button id="btnCompartir">Compartir</button>
     </div>
   </div>
-  <div id="panoEstado" class="panoStatus" role="status" aria-live="polite">Cargando fotografía panorámica de la terraza…</div><div id="estado" role="status" aria-live="polite">Cargando motor 3D…</div><p class="viewTip">En ordenador: arrastra para mirar y pulsa el botón rojo de la mesa para grabar.</p>
+  <div class="worldPicker"><label for="worldModeSelect">Ambientación de la terraza</label><select id="worldModeSelect"><option value="hybrid">A · Híbrido — fotografía y ciudad viva</option><option value="city3d">C · Ciudad 3D completa — edificios, coches y personas</option></select><p id="worldState" aria-live="polite">Preparando escenarios…</p><small>También puedes cambiar en VR desde el menú de la derecha. El cambio se sincroniza entre participantes.</small></div><div id="panoEstado" class="panoStatus" role="status" aria-live="polite">Cargando fotografía panorámica de la terraza…</div><div id="estado" role="status" aria-live="polite">Cargando motor 3D…</div><p class="viewTip">En ordenador: arrastra para mirar y pulsa el botón rojo de la mesa para grabar.</p>
   <div class="soloStart"><button id="btnActivarMicro" disabled>1 · Activar micrófono (prueba solo)</button><button id="btnPrueba" class="primary" disabled>2 · Entrar solo en VR</button></div>
   <div id="vrslot"></div><button id="handsVR">Entrar con manos · experimental</button><p><a id="directorLink" hidden target="_blank" style="color:#ffb28e">Abrir realización en ordenador</a></p><button id="directorConnect" hidden>Conectar realización (sin micrófono)</button><details id="videoOptions"><summary>Cámaras y vídeo</summary><div class="row"><select id="cameraSelect" aria-label="Cámara"><option value="0">Plano general</option><option value="1">Anfitrión</option><option value="2">Invitado</option><option value="3">Subjetiva</option><option value="4">Automática · voz</option></select><span id="shotStatus" aria-live="off"></span><select id="videoQuality" aria-label="Resolución de vídeo"><option value="720">720p</option><option value="1080">1080p</option></select><button id="videoStart">Grabar vídeo</button><button id="videoStop" disabled>Detener vídeo</button><label><input id="autoVideo" type="checkbox" style="width:auto"> Grabar vídeo al pulsar REC de la mesa</label></div></details><p><a href="pruebas.html" style="color:#ffb28e">Pruebas de acceso VR</a> · <a href="diagnostico.html" style="color:#ffb28e">Prueba WebXR independiente (sin Three.js)</a></p>
 
-  <p>En las Quest: <strong>A</strong> del mando derecho = REC. <strong>X</strong> del izquierdo = MENÚ. También puedes apuntar al botón rojo y pulsar el gatillo.</p><p><a href="terraza-360-v24.webp" target="_blank">Ver la fotografía utilizada en 2.4</a></p><details id="tecnica"><summary>Diagnóstico y versión</summary><p id="diagInfo" aria-live="off">Preparando diagnóstico…</p><button id="btnResetCache" type="button">Actualizar aplicación y limpiar caché</button><p>Esta opción reinicia la página. Guarda antes cualquier grabación.</p></details><div id="recordStatus" role="status">Sin grabación</div><div id="sala">
+  <p>En las Quest: <strong>A</strong> del mando derecho = REC. <strong>X</strong> del izquierdo = MENÚ. También puedes apuntar al botón rojo y pulsar el gatillo.</p><p><a href="terraza-360-v25.webp" target="_blank">Ver la fotografía del ambiente híbrido</a></p><details id="tecnica"><summary>Diagnóstico y versión</summary><p id="diagInfo" aria-live="off">Preparando diagnóstico…</p><button id="btnResetCache" type="button">Actualizar aplicación y limpiar caché</button><p>Esta opción reinicia la página. Guarda antes cualquier grabación.</p></details><div id="recordStatus" role="status">Sin grabación</div><div id="sala">
     <div class="row" id="participantAudio">
       <button id="btnInicio" class="primary" disabled>● Iniciar grabación</button>
       <button id="btnFin" class="rec" disabled>■ Terminar y guardar</button>
@@ -73,7 +73,7 @@ document.getElementById('btnResetCache').onclick=async()=>{
  try{if('serviceWorker' in navigator){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}
  if('caches' in window){const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('terraza-')).map(k=>caches.delete(k)));}}
  catch(e){console.warn('No se pudo limpiar toda la caché',e);}
- const u=new URL(location.href);u.searchParams.set('revision','24');u.searchParams.set('actualizado',String(Date.now()));location.replace(u.href);
+ const u=new URL(location.href);u.searchParams.set('revision','26');u.searchParams.set('actualizado',String(Date.now()));location.replace(u.href);
 };
 const statusBox = document.getElementById('estado');
 function bootError(e) { statusBox.textContent = 'Error: ' + (e.message || e) + '. Comprueba Internet y recarga.'; statusBox.classList.add('warn'); }
@@ -81,7 +81,7 @@ window.addEventListener('error', e => bootError(e.error || e.message));
 window.addEventListener('unhandledrejection', e => bootError(e.reason));
 for (const id of ['btnCrear','btnUnir']) document.getElementById(id).disabled = true;
 const slow = setTimeout(() => bootError('El motor 3D tarda en cargar'), 15000);
-import('./main.js?v=24').then(() => clearTimeout(slow)).catch(e => { clearTimeout(slow); bootError(e); });
+import('./main.js?v=26').then(() => clearTimeout(slow)).catch(e => { clearTimeout(slow); bootError(e); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))).catch(console.warn);
 </script>
 </body>

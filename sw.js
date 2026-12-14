@@ -1,6 +1,6 @@
 // Service worker mínimo: hace la app instalable y guarda la cáscara para abrirla más rápido.
-const CACHE = 'terraza-cache-v24';
-const SHELL = ['./', './index.html', './main.js?v=24', './manifest.webmanifest', './icon-192.png', './icon-512.png', './terraza-360-v24.webp', './entorno-reflejos.jpg', './mesa-nogal.jpg', './sillon-lino.jpg'];
+const CACHE = 'terraza-cache-v26';
+const SHELL = ['./', './index.html', './main.js?v=26', './manifest.webmanifest', './icon-192.png', './icon-512.png', './terraza-360-v25.webp', './terraza-360-v24.webp', './city-world.js', './entorno-reflejos.jpg', './mesa-nogal.jpg', './sillon-lino.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
