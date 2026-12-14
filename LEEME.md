@@ -1,11 +1,20 @@
-# Terraza NY 2.10 — arranque protegido
+# Terraza NY 2.11 — altura del asiento y nueva vista nocturna
 
-**Problema observado:** pantalla blanca en Quest al abrir la aplicación publicada. No se ha podido leer la consola del casco ni la página publicada para determinar de forma definitiva la causa; una posible causa es el inicio inmediato de WebGL, otra es la publicación o la caché.
+## Instalación
 
-**Cambios:** la portada se muestra como HTML estático y no inicia WebGL automáticamente. `Preparar estudio` importa Three.js y construye la escena solo cuando el usuario lo pide. Después, `Entrar solo en VR` solicita WebXR desde un segundo gesto, de forma compatible. La página alternativa `entrada-2-10.html` utiliza una dirección inédita para evitar entradas antiguas en caché. `recuperar-2-10.html` no utiliza dependencias externas. No se instala ningún nuevo Service Worker; el código intenta dar de baja los antiguos.
+Sustituir **todos** los archivos del repositorio GitHub Pages con el contenido del ZIP; no subir el ZIP cerrado. Abrir `entrada-2-11.html?revision=211`. Pulsar **1 · Preparar estudio**, después **2 · Entrar solo en VR**.
 
-**Publicación:** extraer TODO el ZIP en la raíz del repositorio `terraza-ny`, incluyendo los HTML nuevos, `city-world.js`, ambos WebP y `main.js`.
+## Correcciones
 
-**Verificación:** abrir `https://lityrmail-arch.github.io/terraza-ny/recuperar-2-10.html`. Deberá aparecer el texto "Terraza NY · 2.10". Luego abrir el estudio con el enlace, pulsar `1 · Preparar estudio` y, cuando aparezca el indicador de preparación, pulsar `2 · Entrar solo en VR`. En sesiones de podcast, tras preparar, crear o unirse a la sala.
+- Se mantiene el arranque protegido de 2.10 (HTML primero, motor después).
+- Calibración XR automática al recibir la primera posición de la cabeza: altura visual **1,24 metros** respecto al suelo virtual; centra la mirada hacia el otro asiento.
+- **Recentrar asiento** en el menú VR de la derecha; sirve si el casco se desplazó o se inició con otra postura.
+- Se corrige el envío de cabeza y manos en coordenadas relativas al asiento, no al origen `local` del casco.
+- Panel VR anclado al asiento, no al rig calibrado, para que no quede por encima de la cabeza.
+- Panorama nocturno nuevo, generado para este proyecto: 4096×2048 como opción estable y 8192×4096 como prueba opcional. Ambas son interpolaciones de una imagen fuente inferior a 4K; **no son captura 8K real ni vídeo 360°**.
+- Luces lejanas de tráfico animadas. La ciudad 3D sigue disponible en modo experimental sin bloquear la sala.
+- Cámara general ligeramente reajustada para mostrar ambos participantes y la ciudad.
 
-**Advertencias:** no se ha confirmado un inicio inmersivo real en Quest 3 ni una entrevista entre dos cascos. Las panorámicas 8K son opcionales. `solo-seguro.html` es un modo de diagnóstico y no graba audio ni vídeo.
+## Estado
+
+Revisar en las Quest la posición de ojos respecto al asiento, cambios del menú, rendimiento, grabaciones y conexión de dos usuarios. No se han ejecutado pruebas físicas. La panorámica es una recreación artística, no un entorno real capturado de Nueva York.

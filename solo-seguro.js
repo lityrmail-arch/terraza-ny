@@ -66,7 +66,7 @@
     };
     if(photo.complete && photo.naturalWidth)upload();
     else photo.addEventListener('load',upload,{once:true});
-    photo.addEventListener('error',()=>state('Falta panorama: terraza-360-v24.webp.',true),{once:true});
+    photo.addEventListener('error',()=>state('Falta panorama: terraza-ny-nocturna-v211-4k.webp.',true),{once:true});
     return {proj:gl.getUniformLocation(program,'u_proj'),pose:gl.getUniformLocation(program,'u_pose'),loaded:gl.getUniformLocation(program,'u_loaded'),ready:()=>ready};
   }
   async function enter(){

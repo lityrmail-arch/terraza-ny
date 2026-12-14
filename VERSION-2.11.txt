@@ -1,0 +1,1 @@
+Terraza NY · versión 2.11 · acceso nuevo sin inicio automático de WebGL.

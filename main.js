@@ -7,10 +7,10 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '2.10';
+const VERSION = '2.11';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = 'terraza-360-v25.webp?revision=210';
-const PANORAMA_LIGERA = 'terraza-360-v24.webp?revision=210';
+const PANORAMA_ALTA = 'terraza-ny-nocturna-v211-8k.webp?revision=211';
+const PANORAMA_LIGERA = 'terraza-ny-nocturna-v211-4k.webp?revision=211';
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -34,6 +34,7 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1
 
 // "rig" = el asiento de cada persona. La cámara y los mandos cuelgan de él.
 const rig = new THREE.Group();
+let menuAnchor = null; // Panel anclado al asiento, no a la referencia local del visor.
 rig.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.2, 0); // vista de escritorio (sentado); en VR lo sobrescribe el visor
@@ -48,6 +49,42 @@ function placeRig(role) {
   myRole = role;
   rig.position.copy(SEATS[role].pos);
   rig.rotation.y = SEATS[role].rotY;
+  if(menuAnchor){menuAnchor.position.copy(SEATS[role].pos);menuAnchor.rotation.y=SEATS[role].rotY;}
+  seatCalibrationPending = true;
+}
+let seatCalibrationPending = false;
+let seatCalibrationDescription = 'pendiente';
+const EYE_HEIGHT_SEATED = 1.24; // altura de los ojos respecto al suelo virtual, no al origen XR.
+const _calibrationQuat = new THREE.Quaternion();
+const _calibrationY = new THREE.Euler(0,0,0,'YXZ');
+function calibrateSeatedView(frame){
+  if(!renderer.xr.isPresenting || !seatCalibrationPending || !frame?.getViewerPose)return;
+  const ref=renderer.xr.getReferenceSpace();
+  if(!ref)return;
+  const pose=frame.getViewerPose(ref);
+  if(!pose?.transform?.position || !pose.transform.orientation)return;
+  const {position:p,orientation:o}=pose.transform;
+  if(![p.x,p.y,p.z,o.x,o.y,o.z,o.w].every(Number.isFinite) || Math.abs(p.y)>4)return;
+  _calibrationQuat.set(o.x,o.y,o.z,o.w);
+  _calibrationY.setFromQuaternion(_calibrationQuat,'YXZ');
+  const seat=SEATS[myRole];
+  const yaw=seat.rotY-_calibrationY.y;
+  rig.rotation.y=yaw;
+  rig.position.set(
+    seat.pos.x-(Math.cos(yaw)*p.x+Math.sin(yaw)*p.z),
+    EYE_HEIGHT_SEATED-p.y,
+    seat.pos.z-(-Math.sin(yaw)*p.x+Math.cos(yaw)*p.z)
+  );
+  seatCalibrationPending=false;
+  seatCalibrationDescription='ojos a '+EYE_HEIGHT_SEATED.toFixed(2)+' m · casco '+p.y.toFixed(2)+' m';
+  const diag=$('diagInfo');if(diag)diag.dataset.seat=seatCalibrationDescription;
+  setEstado('Asiento centrado: ojos a '+EYE_HEIGHT_SEATED.toFixed(2)+' m. Mira al invitado.');
+}
+function requestSeatRecenter(){
+  if(!renderer.xr.isPresenting){setEstado('Entra en VR para centrar el asiento.',true);return;}
+  seatCalibrationPending=true;
+  menuNotice='Centrando asiento…';
+  refreshMenu();
 }
 placeRig('host');
 
@@ -247,8 +284,8 @@ const fxMesh=new THREE.Mesh(fxGeo,fxMat);fxMesh.renderOrder=-1;
 const panTraffic=new THREE.Group();panTraffic.position.y=1.22;panTraffic.add(fxMesh);scene.add(panTraffic);
 panTraffic.visible=false;
 const paths=[
-  {top:[.178,.492],bottom:[.148,.623]},
-  {top:[.824,.485],bottom:[.866,.622]},
+  {top:[.255,.505],bottom:[.230,.626]},
+  {top:[.740,.494],bottom:[.781,.620]},
 ];
 const cars2d=Array.from({length:40},(_,i)=>({
   path:i%2,phase:((i*0.6180339887499)%1),speed:.045+(i%7)*.009,red:i%5===0,
@@ -307,7 +344,7 @@ function applyWorldMode(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('./city-world.js?v=210').then(mod=>{
+  cityLoading = import('./city-world.js?v=211').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
     cityWorld=built;
@@ -382,7 +419,7 @@ const observers = new Set();
 let observerConn, observerCall;
 const subjectCam=new THREE.PerspectiveCamera(70,16/9,.05,1200);
 const studioCam = new THREE.PerspectiveCamera(48,16/9,.05,1200);
-const views = [[2.95,1.76,2.85,0,1.10,-.30],[1.75,1.57,-.10,0,1.23,1.10],[1.75,1.57,1.3,0,1.23,-1.10]];
+const views = [[3.1,1.70,2.75,0,1.19,-.36],[1.8,1.49,.10,0,1.24,1.10],[1.8,1.49,1.31,0,1.24,-1.10]];
 function selectView(i){const v=views[i];studioCam.position.set(...v.slice(0,3));studioCam.lookAt(...v.slice(3));}
 selectView(0);
 $('cameraSelect').onchange=e=>{if(Number(e.target.value)<3)selectView(Number(e.target.value)); else if(e.target.value==='4')selectView(0);};
@@ -622,20 +659,28 @@ function autoCamera(now){if($('cameraSelect').value!=='4')return;const h=now-voi
 
 // En WebXR la cámara THREE de referencia puede conservar coordenadas estáticas.
 // Usamos la cámara XR real para transmitir la cabeza, todo en el marco LOCAL del asiento.
-const _poseWorld=new THREE.Vector3(),_poseLocal=new THREE.Vector3(),_poseQuat=new THREE.Quaternion(),_rigInv=new THREE.Quaternion();
+const _poseWorld=new THREE.Vector3(),_poseLocal=new THREE.Vector3(),_poseQuat=new THREE.Quaternion(),_seatInverse=new THREE.Quaternion();
+const UP_AXIS=new THREE.Vector3(0,1,0);
+function worldToSeatCoords(world,target=new THREE.Vector3()){
+  const seat=SEATS[myRole];
+  target.copy(world).sub(seat.pos);
+  target.applyAxisAngle(UP_AXIS,-seat.rotY);
+  return target;
+}
 function localPose(object){
   object.updateWorldMatrix(true,false);
   object.getWorldPosition(_poseWorld);
-  _poseLocal.copy(_poseWorld);rig.worldToLocal(_poseLocal);
+  worldToSeatCoords(_poseWorld,_poseLocal);
   object.getWorldQuaternion(_poseQuat);
-  rig.getWorldQuaternion(_rigInv);_rigInv.invert();_poseQuat.premultiply(_rigInv);
+  _seatInverse.setFromAxisAngle(UP_AXIS,-SEATS[myRole].rotY);
+  _poseQuat.premultiply(_seatInverse);
   return [_poseLocal.x,_poseLocal.y,_poseLocal.z,_poseQuat.x,_poseQuat.y,_poseQuat.z,_poseQuat.w];
 }
 function packPose() {
   const activeCamera=renderer.xr.isPresenting?renderer.xr.getCamera(camera):camera;
   return {t:'pose',level:voiceLevel(),h:localPose(activeCamera),a:localPose(ctrls[0]),b:localPose(ctrls[1]),
     fingers:hands.map(h=>h.visible?jointNames.map(n=>{const j=h.joints[n];
-      if(!j?.visible)return null;const v=j.getWorldPosition(new THREE.Vector3());rig.worldToLocal(v);
+      if(!j?.visible)return null;const v=j.getWorldPosition(new THREE.Vector3());worldToSeatCoords(v,v);
       return [v.x,v.y,v.z,j.jointRadius||.008];}):null),xr:renderer.xr.isPresenting};
 }
 function onData(d) {
@@ -774,21 +819,43 @@ let touchedRec=[false,false];
 function trackHands(pose){ownFingers.forEach((m,i)=>{drawFingers(m,pose.fingers[i]);const h=hands[i],a=h.joints['thumb-tip'],b=h.joints['index-finger-tip'];if(!pose.fingers[i]||!a?.visible||!b?.visible){pinched[i]=false;return;}const pinch=a.position.distanceTo(b.position)<.025;if(pinch&&!pinched[i]){const pos=b.getWorldPosition(new THREE.Vector3());if(pos.distanceTo(recHit.getWorldPosition(new THREE.Vector3()))<.28&&performance.now()-lastAction>350){lastAction=performance.now();toggleRec();}}pinched[i]=pinch;});}
 const ray = new THREE.Raycaster();
 // Panel anclado al asiento, no a la cabeza; se excluye de la cámara de producción.
-const menu=new THREE.Group();rig.add(menu);menu.position.set(.68,1.24,-.36);menu.rotation.y=-0.72;menu.visible=false;
+menuAnchor=new THREE.Group();scene.add(menuAnchor);menuAnchor.position.copy(SEATS[myRole].pos);menuAnchor.rotation.y=SEATS[myRole].rotY;
+const menu=new THREE.Group();menuAnchor.add(menu);menu.position.set(.68,1.24,-.36);menu.rotation.y=-0.72;menu.visible=false;
 const menuCanvas=document.createElement('canvas');menuCanvas.width=768;menuCanvas.height=768;
 const menuTex=new THREE.CanvasTexture(menuCanvas);menuTex.colorSpace=THREE.SRGBColorSpace;
 const menuFace=new THREE.Mesh(new THREE.PlaneGeometry(.66,.66),new THREE.MeshBasicMaterial({map:menuTex,transparent:true,depthTest:false}));menuFace.renderOrder=20;menu.add(menuFace);
 // El estado de vídeo debe existir ANTES de dibujar el menú inicial.
 let videoRec=null, captureRenderer=null, videoNodes=[], videoTracks=[], videoChunks=[], lastVideo=0, observerMix=null;
 let menuNotice='',menuStamp='';
-const menuRows=[['record',172],['video',264],['world',356],['close',448],['exit',540]];
-function refreshMenu(){const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);g.fillStyle='#171c23';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();g.strokeStyle='#9b8060';g.lineWidth=2;g.stroke();g.fillStyle='#e9c28b';g.font='bold 24px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',48,52);g.fillStyle='#f6f3ed';g.font='bold 44px sans-serif';g.fillText('Terraza NY',48,105);g.font='26px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';g.fillText(rec.on?'● Audio grabando':videoRec?'● Vídeo grabando':'Sin grabación',48,147);const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo',worldMode==='hybrid'?'Cambiar a Ciudad 3D':'Cambiar a Híbrido','Volver a la terraza','Salir de VR'];menuRows.forEach(([key,y],i)=>{g.fillStyle=i===0?(rec.on?'#842d3a':'#493b2c'):'#292f38';g.beginPath();g.roundRect(40,y,688,75,16);g.fill();g.fillStyle='#f6f3ed';g.font='bold 32px sans-serif';g.fillText(labels[i],68,y+48);});g.fillStyle='#e9c28b';g.font='25px sans-serif';g.fillText(menuNotice||'A: REC  ·  X: MENÚ  ·  gatillo: elegir',40,665,688);g.fillStyle='#b6bec8';g.font='23px sans-serif';g.fillText('Ambiente: '+(worldMode==='hybrid'?'HÍBRIDO':'CIUDAD 3D'),40,714);menuTex.needsUpdate=true;}
+const menuRows=[['record',158],['video',240],['world',322],['recenter',404],['close',486],['exit',568]];
+function refreshMenu(){
+ const g=menuCanvas.getContext('2d');g.clearRect(0,0,768,768);
+ g.fillStyle='#171e27';g.beginPath();g.roundRect(8,8,752,752,36);g.fill();
+ g.strokeStyle='#a98b5b';g.lineWidth=2;g.stroke();
+ g.fillStyle='#e9c28b';g.font='bold 22px sans-serif';g.fillText('PODCAST VR  /  ESTUDIO',44,49);
+ g.fillStyle='#f6f3ed';g.font='bold 42px sans-serif';g.fillText('Terraza NY',44,101);
+ g.font='24px sans-serif';g.fillStyle=rec.on?'#ff9da7':'#b6bec8';
+ g.fillText(rec.on?'● Grabando audio':videoRec?'● Grabando vídeo':'Listo para grabar',44,141);
+ const labels=[rec.on?'Detener audio':'Grabar audio',videoRec?'Detener vídeo':'Grabar vídeo',
+   worldMode==='hybrid'?'Cambiar a Ciudad 3D':'Cambiar a Híbrido',
+   'Recentrar asiento','Volver a la terraza','Salir de VR'];
+ menuRows.forEach(([key,y],i)=>{
+   g.fillStyle=i===0?(rec.on?'#802e3a':'#493b2c'):'#29313b';
+   g.beginPath();g.roundRect(36,y,696,69,14);g.fill();
+   g.fillStyle='#f7f1e8';g.font='bold 30px sans-serif';g.fillText(labels[i],64,y+44);
+ });
+ g.fillStyle='#dfbf92';g.font='23px sans-serif';
+ g.fillText(menuNotice||'A: REC  ·  X: MENÚ  ·  gatillo: elegir',37,690,690);
+ g.fillStyle='#b6bec8';g.font='21px sans-serif';
+ g.fillText('Ambiente: '+(worldMode==='hybrid'?'HÍBRIDO':'CIUDAD 3D'),37,728);
+ menuTex.needsUpdate=true;
+}
 const menuButtonCanvas=document.createElement('canvas');menuButtonCanvas.width=512;menuButtonCanvas.height=128;{const g=menuButtonCanvas.getContext('2d');g.fillStyle='#14263b';g.beginPath();g.roundRect(3,3,506,122,28);g.fill();g.fillStyle='#ffe1b5';g.font='bold 48px sans-serif';g.textAlign='center';g.fillText('☰  MENÚ',256,82);}
 const menuButtonTex=new THREE.CanvasTexture(menuButtonCanvas);menuButtonTex.colorSpace=THREE.SRGBColorSpace;
-const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));rig.add(menuButton);menuButton.position.set(.66,1.02,-.34);menuButton.rotation.y=-0.86;menuButton.visible=false;
+const menuButton=new THREE.Mesh(new THREE.PlaneGeometry(.33,.088),new THREE.MeshBasicMaterial({map:menuButtonTex,transparent:true}));menuAnchor.add(menuButton);menuButton.position.set(.66,1.02,-.34);menuButton.rotation.y=-0.86;menuButton.visible=false;
 menuReady=true;refreshMenu();
 function toggleMenu(){menu.visible=!menu.visible;menuNotice='';refreshMenu();}
-function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='world')setWorldMode(worldMode==='hybrid'?'city3d':'hybrid');if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
+function menuAction(key){menuNotice='';if(key==='record')toggleRec();if(key==='video'){if(videoRec)stopVideo();else{startVideo();if(!videoRec)menuNotice='Vídeo: comprueba el micrófono';}}if(key==='world')setWorldMode(worldMode==='hybrid'?'city3d':'hybrid');if(key==='recenter')requestSeatRecenter();if(key==='close')menu.visible=false;if(key==='exit'){menu.visible=false;renderer.xr.getSession()?.end().catch(()=>{});}refreshMenu();}
 let lastAction=0;
 const inputTriggerDown=[false,false],inputADown=[false,false];
 let controllersSeen=0,lastControllerName='ninguno';
@@ -820,7 +887,7 @@ function activateFromController(c,reason='gatillo'){
   if(menu.visible){
     if(hit?.object===menuFace){
       const y=(1-hit.uv.y)*768;
-      const action=menuRows.find(r=>y>=r[1]&&y<=r[1]+75);
+      const action=menuRows.find(r=>y>=r[1]&&y<=r[1]+69);
       if(action){lastAction=performance.now();menuAction(action[0]);}
     }
     return;
@@ -860,7 +927,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(ray.intersectObject(recHit,false).length)toggleRec();
 });
 renderer.domElement.addEventListener('pointercancel',()=>{desktopPointer.down=false;});
-renderer.xr.addEventListener('sessionstart',()=>{menuButton.visible=true;menu.visible=false;});renderer.xr.addEventListener('sessionend',()=>{menuButton.visible=false;menu.visible=false;});
+renderer.xr.addEventListener('sessionstart',()=>{seatCalibrationPending=true;menuButton.visible=true;menu.visible=false;});renderer.xr.addEventListener('sessionend',()=>{seatCalibrationPending=false;seatCalibrationDescription='pendiente';menuButton.visible=false;menu.visible=false;rig.position.copy(SEATS[myRole].pos);rig.rotation.y=SEATS[myRole].rotY;});
 let shortcutDown=false;
 function updateMenu(){
   const session=renderer.xr.getSession();if(!session)return;
@@ -913,11 +980,12 @@ let lastBoard = 0, diagLast=0, fpsCount=0, fpsStart=performance.now(), fpsEstima
 const fpsByMode={hybrid:null,city3d:null};
 setMood('noche');
 let renderFaults=0;
-renderer.setAnimationLoop((time) => {
+renderer.setAnimationLoop((time, frame) => {
   try {
+  calibrateSeatedView(frame);
   const now = performance.now();
   fpsCount++;if(now-fpsStart>1200){fpsEstimate=Math.round(fpsCount*1000/(now-fpsStart));if(renderer.xr.isPresenting||!director)fpsByMode[worldMode]=fpsEstimate;fpsCount=0;fpsStart=now;}
-  if(now-diagLast>1200){diagLast=now;const d=$('diagInfo');if(d){const src=renderer.xr.getSession()?.inputSources||[];const gp=[...src].filter(x=>x.gamepad);d.textContent='Motor '+VERSION+' · Ambiente '+(worldMode==='hybrid'?'Híbrido':'Ciudad 3D')+' · Imagen '+(panoMesh?'OK':'CARGANDO')+' · Micrófono '+(localStream?'OK':'PENDIENTE')+' · Mandos '+gp.length+' · '+fpsEstimate+' FPS · Híbrido '+(fpsByMode.hybrid??'—')+' / 3D '+(fpsByMode.city3d??'—')+' (vista actual)';}}
+  if(now-diagLast>1200){diagLast=now;const d=$('diagInfo');if(d){const src=renderer.xr.getSession()?.inputSources||[];const gp=[...src].filter(x=>x.gamepad);d.textContent='Motor '+VERSION+' · Ambiente '+(worldMode==='hybrid'?'Híbrido':'Ciudad 3D')+' · Imagen '+(panoMesh?'OK':'CARGANDO')+' · Asiento '+seatCalibrationDescription+' · Micrófono '+(localStream?'OK':'PENDIENTE')+' · Mandos '+gp.length+' · '+fpsEstimate+' FPS · Híbrido '+(fpsByMode.hybrid??'—')+' / 3D '+(fpsByMode.city3d??'—')+' (vista actual)';}}
   moveTraffic(time);movePanoramaLights(time);updateMenu();autoCamera(now);if(now-lastUiStatus>500){lastUiStatus=now;const sec=rec.on?Math.floor((performance.now()-rec.t0)/1000):0;const label=rec.on?'● Audio '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'):rec.saving?'Guardando audio…':'Sin grabación de audio';$('recordStatus').textContent=label+(videoRec?' · Vídeo activo':'');}
   if(!director){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
   if(!director && myRole==='host' && observers.size && remoteStream && localStream && !observerCall){const c=[...observers].find(c=>c.open);if(c){observerMix=mixedAudio([localStream,remoteStream]);observerCall=peer.call(c.peer,observerMix.dest.stream);observerCall?.on('close',()=>{observerCall=null;observerMix.nodes.forEach(n=>n.disconnect());});}}
@@ -950,7 +1018,7 @@ renderer.setAnimationLoop((time) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado('Motor 2.10 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
+setEstado('Motor 2.11 iniciado correctamente. Ya puedes entrar solo en VR o crear una sala.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));
