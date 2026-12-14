@@ -1,6 +1,7 @@
 // Three.js is selected by the protected bootstrap before importing this module.
-import {chooseDetail} from './visibilidad.js?v=490';
-import {captureRenderedPNG} from './captura.js?v=490';
+import {chooseDetail} from './visibilidad.js?v=530';
+import {captureRenderedPNG} from './captura.js?v=530';
+import {createCityProbe} from './iluminacion.js?v=530';
 const THREE=globalThis.__terrazaThree;
 if(!THREE || THREE.REVISION!=='160')throw new Error('Three.js r160 no está disponible. Recarga desde la entrada principal.');
 
@@ -11,11 +12,11 @@ if(!THREE || THREE.REVISION!=='160')throw new Error('Three.js r160 no está disp
 
 const $ = (id) => document.getElementById(id);
 const ID_PREFIX = 'terraza-ny-';
-const VERSION = '4.9';
+const VERSION = '5.3';
 const spectator = new URLSearchParams(location.search).get('modo') === 'espectador';
 // El panorama 360° viaja dentro del motor: se muestra en una esfera invertida WebXR.
-const PANORAMA_ALTA = new URL('../ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=490',import.meta.url).href;
-const PANORAMA_LIGERA = new URL('../ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=490',import.meta.url).href;
+const PANORAMA_ALTA = new URL('../ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=530',import.meta.url).href;
+const PANORAMA_LIGERA = new URL('../ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=530',import.meta.url).href;
 // Se elige la textura compatible con el tamaño máximo de GPU después de crear WebGLRenderer.
 
 /* ---------- Render base ---------- */
@@ -132,10 +133,17 @@ const skyMat = new THREE.ShaderMaterial({
       col += sunCol * (pow(s,64.0)*1.2 + pow(s,6.0)*0.35) * sunAmt;
       // Capa atmosférica de nubes originales a 2K, oscura y restringida al cielo.
       vec4 cloud = texture2D(cloudMap,vSkyUV);
-      float cloudCoverage = cloud.a * smoothstep(-.02,.08,h);
+      float cloudCoverage = cloud.a * smoothstep(-.035,.10,h);
       col = mix(col,cloud.rgb,cloudCoverage*.78);
+      // Lunar disc (~0.52 degrees diameter) and a subdued halo through clouds.
+      float moonCos=dot(normalize(vDir),normalize(vec3(.35,.50,-.79)));
+      float disc=smoothstep(.999986,.999991,moonCos);
+      float halo=pow(max(moonCos,0.0),1150.0);
+      float moonVisibility=1.0-clamp(cloudCoverage*.93,0.0,.93);
+      col+=vec3(.67,.76,.89)*(disc*.78+halo*.022)*moonVisibility;
       // Luces urbanas difusas en el horizonte sin colorear de naranja el cenit.
-      col += vec3(.015,.019,.026)*pow(1.0-clamp(abs(h)*7.0,0.0,1.0),2.0);
+      float cityAzimuth=.55+.45*max(dot(normalize(vec3(vDir.x,0.001,vDir.z)),normalize(vec3(0.08,0.001,-1.0))),0.0);
+      col += vec3(.015,.019,.026)*pow(1.0-clamp(abs(h)*7.0,0.0,1.0),2.0)*cityAzimuth;
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -215,13 +223,16 @@ function loadPanorama(url, fallback=false){
 }
 // El panorama se carga solo al seleccionar A; B no lo necesita en memoria.
 // Iluminación ambiental de los materiales metálicos desde un reflejo ligero de la ciudad.
+let fallbackEnvironment=null;
+const cityProbe=createCityProbe(THREE);
 new THREE.TextureLoader().load(new URL('../recursos/estudio/imagenes/entorno-reflejos.jpg',import.meta.url).href,tex=>{
   try {
     // Keep the source image, not a render-target texture tied to one GPU context.
     // Three r160 builds its own PMREM for the main renderer and the recorder.
     tex.mapping=THREE.EquirectangularReflectionMapping;
     tex.colorSpace=THREE.SRGBColorSpace;
-    scene.environment=tex;
+    fallbackEnvironment=tex;
+    if(!cityProbe.texture||worldMode!=='city3d')scene.environment=tex;
   } catch(e){ console.warn('Iluminación ambiental sin reflejos:',e); }
 });
 function setPanoYaw(deg,fromRemote=false){
@@ -245,7 +256,7 @@ const texLoader = new THREE.TextureLoader();
 const wood = texLoader.load(new URL('../recursos/estudio/imagenes/mesa-nogal.jpg',import.meta.url).href); wood.colorSpace=THREE.SRGBColorSpace;
 const linen = texLoader.load(new URL('../recursos/estudio/imagenes/sillon-lino.jpg',import.meta.url).href); linen.colorSpace=THREE.SRGBColorSpace;
 wood.anisotropy=linen.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-const woodMat=new THREE.MeshPhysicalMaterial({color:0xbda18b,map:wood,roughness:.46,metalness:.025,clearcoat:.15,clearcoatRoughness:.4});
+const woodMat=new THREE.MeshPhysicalMaterial({color:0xbda18b,map:wood,bumpMap:wood,bumpScale:.0012,roughness:.56,metalness:0,clearcoat:.13,clearcoatRoughness:.47});
 const fabricMat=new THREE.MeshPhysicalMaterial({color:0xc4beb8,map:linen,bumpMap:linen,bumpScale:.004,roughness:.97,sheen:.28,sheenColor:0xddd2c4});
 const cushionMat=new THREE.MeshPhysicalMaterial({color:0xe7ddd0,map:linen,bumpMap:linen,bumpScale:.003,roughness:.98,sheen:.20,sheenColor:0xf6e7d6});
 const pipingMat=new THREE.MeshStandardMaterial({color:0xa2978c,roughness:.97});
@@ -372,6 +383,7 @@ for(let i=0;i<10;i++){
   leaf.scale.set(.014,.052,.008);leaf.rotation.z=Math.sin(ang)*.48;
 }
 const warm1=new THREE.PointLight(0xffbd83,1.7,4,2);warm1.position.set(0,2.0,0);scene.add(warm1);
+const pavilionFill=new THREE.PointLight(0xffcb96,3.2,6,2);pavilionFill.position.set(-.9,2.8,3.9);scene.add(pavilionFill);
 // Atmosphere baked in photo: no 3D floor, glass, buildings, traffic cars, lamps, plants or railing.
 // Subtle moving headlights are rendered as a TRANSPARENT image layer on a second sphere.
 const trafficCanvas=document.createElement('canvas');trafficCanvas.width=1024;trafficCanvas.height=512;
@@ -431,10 +443,12 @@ function applyWorldMode(){
   sky.visible = threeD || !panoMesh; // Cielo visible mientras se carga la imagen
   stars.visible = !threeD && !panoMesh; // Pocas estrellas en un cielo contaminado por luz urbana
   scene.fog = threeD ? new THREE.FogExp2(0x111b2a,.00182) : null;
+  scene.environment=threeD&&cityProbe.texture?cityProbe.texture:fallbackEnvironment;
   hemi.intensity = threeD ? .58 : .72;
   hemi.color.set(threeD ? 0xc7d9f2 : 0xffd3ad);
   sun.intensity = threeD ? .36 : 0;
   warm1.intensity = threeD ? 2.35 : 1.7;
+  pavilionFill.visible=threeD;
   const mode=$('worldModeSelect');if(mode)mode.value=worldMode;
   const pic=$('panoEstado');if(pic){
     pic.textContent=threeD?'✓ Ciudad 3D activa':worldMode==='city3d'?'Preparando Ciudad 3D; escenario de respaldo visible':panoMesh?'✓ Foto 360° activa · '+panoMesh.material.map.image.width+' × '+panoMesh.material.map.image.height:'Cargando foto panorámica…';
@@ -447,7 +461,7 @@ function applyWorldMode(){
 async function loadLayeredWorld(){
   if(layeredWorld)return layeredWorld;
   if(layeredLoading)return layeredLoading;
-  layeredLoading=import('../ambientes/panoramico/escena.js?v=490').then(mod=>{
+  layeredLoading=import('../ambientes/panoramico/escena.js?v=530').then(mod=>{
     layeredWorld=mod.createLayeredWorld(THREE);scene.add(layeredWorld.group);applyWorldMode();
     return layeredWorld;
   }).catch(e=>{console.error('A: no se pudo cargar profundidad por capas:',e);setEstado('A: falló el relieve; sigue disponible la imagen y el podcast.',true);return null;})
@@ -457,17 +471,19 @@ async function loadLayeredWorld(){
 async function loadCityWorld(){
   if(cityWorld)return cityWorld;
   if(cityLoading)return cityLoading;
-  cityLoading = import('../ambientes/brooklyn/ciudad.js?v=490').then(mod=>{
+  cityLoading = import('../ambientes/brooklyn/ciudad.js?v=530').then(mod=>{
     const built=mod.createCityWorld(THREE);
     scene.add(built.group);
-    cityWorld=built;
+    cityWorld=built;built.stats.assetsLoading=true;
+    import('../ambientes/brooklyn/agua-reflejo.js?v=530').then(m=>m.enableRiverReflection(THREE,built.river,built.waterUniforms,built.waterY,built.stats)).catch(e=>console.warn('Reflejo planar no disponible:',e));
     // High-quality optional models are independent of base city readiness.
-    import('../ambientes/brooklyn/modelos.js?v=490').then(m=>m.createUrbanAssets(THREE,built.group)).then(assets=>{built.setUrbanAssets(assets);built.stats.modelStatus=assets.status;
+    import('../ambientes/brooklyn/modelos.js?v=530').then(m=>m.createUrbanAssets(THREE,built.group,{onBuilding:(type,source)=>built.installBuildings(type,source)})).then(assets=>{built.setUrbanAssets(assets);built.stats.modelStatus=assets.status;
+      assets.ready.finally(()=>{built.stats.assetsLoading=false;built.stats.probeAfter=performance.now()+1000;const failures=Object.entries(assets.status).filter(([k,v])=>!v.startsWith('disponible')).map(([k,v])=>k+': '+v);if(worldMode==='city3d')setEstado(failures.length?'Modelos con incidencias: '+failures.join(' | '):'Ciudad B: siete GLB cargados. Entra en VR para comprobar el aspecto.',!!failures.length);});
       for(const [id,kind] of [['importCar','car'],['importPerson','person']]){const input=$(id);if(!input)continue;input.disabled=false;input.onchange=async()=>{const file=input.files?.[0];if(!file)return;const label=$('importModelState');if(label)label.textContent='Validando '+file.name+'…';try{if(await assets.importFile(kind,file,{remember:!!$('rememberModels')?.checked,front:$(kind==='car'?'carFront':'personFront')?.value||'+Z'})){if(label)label.textContent='Modelo importado: '+file.name+'. '+assets.storageStatus[kind]+'. Se mostrará en actores cercanos y visibles.';}}catch(e){if(label)label.textContent='No se pudo importar: '+(e.message||e)+'. Se conserva el respaldo.';}finally{input.value='';}};}
       for(const [id,kind] of [['forgetCar','car'],['forgetPerson','person']]){const button=$(id);if(!button)continue;button.disabled=false;button.onclick=async()=>{const label=$('importModelState');try{await assets.forgetSaved(kind);if(label)label.textContent='Copia guardada eliminada. El modelo actual seguirá hasta recargar.';}catch(e){if(label)label.textContent='No se pudo borrar: '+(e.message||e);}};}
-      if($('importModelState'))$('importModelState').textContent='Listo para importar un GLB.';}).catch(e=>console.warn('Modelos GLB opcionales:',e));
+      if($('importModelState'))$('importModelState').textContent='Listo para importar un GLB.';}).catch(e=>{built.stats.assetsLoading=false;built.stats.probeAfter=performance.now()+1000;setEstado('No se pudo cargar el módulo GLB: '+e.message+'. Revisa diagnóstico.',true);});
     applyWorldMode();
-    setEstado('Ciudad 3D lista; puedes entrar en VR y cambiar de ambiente.');
+    setEstado('Ciudad B base preparada. Cargando modelos texturizados incluidos; consulta Diagnóstico antes de entrar.');
     return built;
   }).catch(e=>{
     console.error('No se pudo cargar Ciudad 3D:',e);
@@ -675,6 +691,7 @@ let xrBusy = false;
 let wantHands = false;
 async function enterVR(solo = false) {
   if (xrBusy || renderer.xr.isPresenting) return;
+  if(worldMode==='city3d'&&(!cityWorld||cityWorld.stats.assetsLoading))return setEstado('Cargando los GLB incluidos. Cuando termine, pulsa de nuevo Entrar en VR. El modo A sigue disponible.',true);
   if (!window.isSecureContext || !navigator.xr) return setEstado('VR no disponible. Abre la URL HTTPS en Meta Quest Browser.', true);
   xrBusy = true;
   try {
@@ -1212,7 +1229,7 @@ if(director){$('cameraSelect').querySelector('[value="3"]').disabled=true;$('lob
 let lastBoard = 0, diagLast=0, fpsCount=0, fpsStart=performance.now(), fpsEstimate=0;
 const fpsByMode={hybrid:null,city3d:null};
 setMood('noche');
-let renderFaults=0;
+let renderFaults=0,cityFrameId=0;
 let pendingPNG=false;
 const pngButton=$('capturePNG'),pngStatus=$('captureStatus');
 if(pngButton){pngButton.disabled=false;pngButton.onclick=()=>{
@@ -1237,7 +1254,8 @@ renderer.setAnimationLoop((time, frame) => {
   calibrateSeatedView(frame);
   const now = performance.now();
   fpsCount++;if(now-fpsStart>1200){fpsEstimate=Math.round(fpsCount*1000/(now-fpsStart));if(renderer.xr.isPresenting||!director)fpsByMode[worldMode]=fpsEstimate;fpsCount=0;fpsStart=now;}
-  if(now-diagLast>1200){diagLast=now;const modelInfo=$('modelInfo');if(modelInfo&&cityWorld){const st=cityWorld.stats;modelInfo.textContent='Modelos texturizados visibles: '+(st.glbCars||0)+' coches, '+(st.glbPedestrians||0)+' peatones. Coche: '+(st.modelStatus?.car||'pendiente')+' · Persona: '+(st.modelStatus?.person||'pendiente');}const d=$('diagInfo');if(d){const src=renderer.xr.getSession()?.inputSources||[];const gp=[...src].filter(x=>x.gamepad);d.textContent='Motor '+VERSION+' · Ambiente '+(worldMode==='hybrid'?'Híbrido':'Ciudad 3D')+' · Imagen '+(panoMesh?'OK':'CARGANDO')+' · Asiento '+seatCalibrationDescription+' · Micrófono '+(localStream?'OK':'PENDIENTE')+' · Mandos '+gp.length+' · '+fpsEstimate+' FPS · Híbrido '+(fpsByMode.hybrid??'—')+' / 3D '+(fpsByMode.city3d??'—')+' (vista actual)'+(worldMode==='city3d'&&cityWorld?' · Visibles: '+(cityWorld.stats.visibleCars??'—')+'/'+cityWorld.stats.vehicles+' coches, '+(cityWorld.stats.visiblePedestrians??'—')+'/'+cityWorld.stats.pedestrians+' peatones · Ocultos por edificios: '+(cityWorld.stats.occludedCars??0)+' coches, '+(cityWorld.stats.occludedPedestrians??0)+' peatones':'');}}
+  if(now-diagLast>1200){diagLast=now;const modelInfo=$('modelInfo');if(modelInfo&&cityWorld){const st=cityWorld.stats;modelInfo.textContent=(st.assetsLoading?'Cargando recursos incluidos… ':'Carga de recursos finalizada. ')+'Modelos texturizados visibles: '+(st.glbCars||0)+' coches, '+(st.glbPedestrians||0)+' peatones, '+(st.glbBuildings||0)+' edificios GLB. Coche: '+(st.modelStatus?.car||'pendiente')+' · Persona: '+(st.modelStatus?.person||'pendiente')+' · Maya: '+(st.modelStatus?.personMaya||'pendiente')+' · LOD: '+(st.modelStatus?.personLow||'pendiente')+' / '+(st.modelStatus?.personMayaLow||'pendiente')+' · Edificios: '+(st.modelStatus?.historic||'pendiente')+' / '+(st.modelStatus?.office||'pendiente')+' · Reflejos reales: '+(st.reflectionPasses||0)+(st.reflectionError?' (atlas de respaldo)':'')+' · Sonda de materiales: '+(st.materialProbe||'pendiente')+' · Variantes nocturnas: '+(st.buildingNightVariants||0);}const d=$('diagInfo');if(d){const src=renderer.xr.getSession()?.inputSources||[];const gp=[...src].filter(x=>x.gamepad);d.textContent='Motor '+VERSION+' · Ambiente '+(worldMode==='hybrid'?'Híbrido':'Ciudad 3D')+' · Imagen '+(panoMesh?'OK':'CARGANDO')+' · Asiento '+seatCalibrationDescription+' · Micrófono '+(localStream?'OK':'PENDIENTE')+' · Mandos '+gp.length+' · '+fpsEstimate+' FPS · Híbrido '+(fpsByMode.hybrid??'—')+' / 3D '+(fpsByMode.city3d??'—')+' (vista actual)'+(worldMode==='city3d'&&cityWorld?' · Visibles: '+(cityWorld.stats.visibleCars??'—')+'/'+cityWorld.stats.vehicles+' coches, '+(cityWorld.stats.visiblePedestrians??'—')+'/'+cityWorld.stats.pedestrians+' peatones · Ocultos por edificios: '+(cityWorld.stats.occludedCars??0)+' coches, '+(cityWorld.stats.occludedPedestrians??0)+' peatones':'');}}
+  if(cityWorld){cityWorld.stats.frameId=++cityFrameId;cityWorld.stats.fps=fpsEstimate;}
   autoCamera(now);moveTraffic(time,frame);movePanoramaLights(time);updateMenu();if(now-lastUiStatus>500){lastUiStatus=now;const sec=rec.on?Math.floor((performance.now()-rec.t0)/1000):0;const label=rec.on?'● Audio '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'):rec.saving?'Guardando audio…':'Sin grabación de audio';$('recordStatus').textContent=label+(videoRec?' · Vídeo activo':'');}
   if(!director&&!spectator){const pose=packPose();trackHands(pose);if(now-lastSend>50){lastSend=now;send(pose);applyRemotePose(pose,localAvatar,myRole);}}
   if(myRole==='host'&&peer&&localStream&&remoteStream&&spectators.size){
@@ -1250,13 +1268,18 @@ renderer.setAnimationLoop((time, frame) => {
     }
   }
   if(!director && myRole==='host' && observers.size && remoteStream && localStream && !observerCall){const c=[...observers].find(c=>c.open);if(c){observerMix=mixedAudio([localStream,remoteStream]);observerCall=peer.call(c.peer,observerMix.dest.stream);observerCall?.on('close',()=>{observerCall=null;observerMix.nodes.forEach(n=>n.disconnect());});}}
-  if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';if(renderer.xr.isPresenting&&currentCaptureHead){currentCaptureHead.decompose(subjectCam.position,subjectCam.quaternion,subjectCam.scale);}else{camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);}const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();const mv=menu.visible,bv=menuButton.visible,cv=ctrls.map(c=>c.visible),fv=ownFingers.flat().map(m=>m.visible);menu.visible=false;menuButton.visible=false;ctrls.forEach(c=>c.visible=false);ownFingers.flat().forEach(m=>m.visible=false);captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);menu.visible=mv;menuButton.visible=bv;ctrls.forEach((c,i)=>c.visible=cv[i]);ownFingers.flat().forEach((m,i)=>m.visible=fv[i]);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director&&!spectator)localAvatar.visible=false;}
+  if(captureRenderer && now-lastVideo>33){lastVideo=now;localAvatar.visible=director||$('cameraSelect').value!=='3';if(renderer.xr.isPresenting&&currentCaptureHead){currentCaptureHead.decompose(subjectCam.position,subjectCam.quaternion,subjectCam.scale);}else{camera.getWorldPosition(subjectCam.position);camera.getWorldQuaternion(subjectCam.quaternion);}const oldAspect=studioCam.aspect;studioCam.aspect=16/9;studioCam.updateProjectionMatrix();const mv=menu.visible,bv=menuButton.visible,cv=ctrls.map(c=>c.visible),fv=ownFingers.flat().map(m=>m.visible);menu.visible=false;menuButton.visible=false;ctrls.forEach(c=>c.visible=false);ownFingers.flat().forEach(m=>m.visible=false);const oldEnvironment=scene.environment;scene.environment=fallbackEnvironment;try{captureRenderer.render(scene,$('cameraSelect').value==='3'&&!director?subjectCam:studioCam);}finally{scene.environment=oldEnvironment;}menu.visible=mv;menuButton.visible=bv;ctrls.forEach((c,i)=>c.visible=cv[i]);ownFingers.flat().forEach((m,i)=>m.visible=fv[i]);studioCam.aspect=oldAspect;studioCam.updateProjectionMatrix();if(!director&&!spectator)localAvatar.visible=false;}
   if (rec.on && now - lastBoard > 500) {
     lastBoard = now;
     const s = Math.floor((now - rec.t0) / 1000);
     drawBoard(`● GRABANDO  ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, true);
   }
   recBtn.scale.y = rec.on ? 0.72 : 1; recHalo.scale.setScalar(rec.on ? 1.08 + Math.sin(now*.01)*.04 : recHalo.material.opacity>.9?1.2:1);
+  if(cityWorld?.group.visible&&!renderer.xr.isPresenting&&!cityProbe.texture&&!cityProbe.error&&cityWorld.stats.probeAfter&&now>cityWorld.stats.probeAfter){
+    const env=cityProbe.capture(renderer,scene,[cityWorld.river,terrace,menu,menuButton,localAvatar,remote,...ctrls]);
+    if(env){scene.environment=env;cityWorld.stats.materialProbe='capturada · 128 por cara';}
+    else if(cityProbe.error)cityWorld.stats.materialProbe='respaldo: '+cityProbe.error;
+  }
   renderer.render(scene, director?studioCam:camera);
   finishPNG();
   renderFaults=0;
@@ -1281,7 +1304,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 $('btnPrueba').disabled = $('btnCrear').disabled = $('btnUnir').disabled = $('btnActivarMicro').disabled = false;
-setEstado(spectator?'Motor 4.9 listo. Pulsa «Conectar al directo».':'Motor 4.9 listo. Ciudad B: East River animado, ferry, puente de Brooklyn y fachadas nocturnas.');
+setEstado(spectator?'Motor 5.3 listo. Pulsa «Conectar al directo».':'Motor 5.3 listo. Ciudad B: East River animado, ferry, puente de Brooklyn y fachadas nocturnas.');
 window.__terrazaMainReady = true;
 window.__terrazaBuild = VERSION;
 window.dispatchEvent(new Event('terraza-main-ready'));

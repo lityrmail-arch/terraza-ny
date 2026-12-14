@@ -1,7 +1,8 @@
-import {buildShoreAtlas} from './reflejos.js?v=490';
-import {texturaBrooklyn} from './recursos.js?v=490';
-import {wrap, walkingRoute, plantedStep, solveLeg} from '../../app/visibilidad.js?v=490';
-/* Terraza NY 4.9 · 1 Hotel Brooklyn Bridge-inspired geography · ambiente principal 3D con materiales fotográficos
+import {createInfrastructure} from './infraestructura.js?v=530';
+import {buildShoreAtlas} from './reflejos.js?v=530';
+import {texturaBrooklyn} from './recursos.js?v=530';
+import {wrap, walkingRoute, plantedStep, solveLeg} from '../../app/visibilidad.js?v=530';
+/* Terraza NY 5.3 · 1 Hotel Brooklyn Bridge-inspired geography · ambiente principal 3D con materiales fotográficos
    Todo el paisaje, las calles, los vehículos y los peatones se generan como
    objetos tridimensionales: no utiliza el panorama fotográfico. Three.js r160. */
 export function createCityWorld(THREE) {
@@ -22,33 +23,51 @@ export function createCityWorld(THREE) {
   const roadMat = new THREE.MeshStandardMaterial({color:0x171c25,roughness:.64,metalness:.12});
   const texLoader=new THREE.TextureLoader();
   let refreshShoreAtlas=null,shoreTimer=null;
+  const pbrTextureCache=new Map();
   function textured(path,repeatX=1,repeatY=1){
+    const cacheKey=path.endsWith("-53.webp")?path+":"+repeatX+":"+repeatY:null;
+    if(cacheKey&&pbrTextureCache.has(cacheKey))return pbrTextureCache.get(cacheKey);
     const tex=texLoader.load(texturaBrooklyn(path),()=>{if(path.startsWith('fachada-')&&refreshShoreAtlas){clearTimeout(shoreTimer);shoreTimer=setTimeout(refreshShoreAtlas,250);}},undefined,()=>console.warn('No se pudo cargar textura '+path));
     tex.colorSpace=THREE.SRGBColorSpace;
     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
     tex.repeat.set(repeatX,repeatY);
     tex.anisotropy=4;
+    if(cacheKey)pbrTextureCache.set(cacheKey,tex);
     return tex;
   }
-  const asphaltTex=textured('asfalto-nocturno.webp',22,22);
+  // Materiales 5.3: datos PBR lineales, mapas de color sRGB y texturas compartidas.
+  const pbr53=(name,rx=1,ry=1)=>{
+    const map=textured(name+'-color-53.webp',rx,ry),normalMap=textured(name+'-normal-53.webp',rx,ry);
+    normalMap.colorSpace=THREE.NoColorSpace;
+    const orm=textured(name+'-orm-53.webp',rx,ry);orm.colorSpace=THREE.NoColorSpace;
+    return {map,normalMap,roughnessMap:orm};
+  };
+  const concrete53=pbr53('hormigon'),steel53=pbr53('acero'),wood53=pbr53('madera');
+  Object.assign(steel,steel53,{color:new THREE.Color(0x9fa4aa),normalScale:new THREE.Vector2(.16,.16),roughness:.82,metalness:.48});
+  Object.assign(wall,concrete53,{color:new THREE.Color(0x79818c),normalScale:new THREE.Vector2(.32,.32),roughness:1});
+  const asphaltTex=textured('asfalto-ciudad-51.webp',1,1);
   const stoneTex=textured('terraza-losas-fotograficas-36.webp',1,1);
   const stoneNormal=textured('terraza-losas-normal-36.webp',1,1);stoneNormal.colorSpace=THREE.NoColorSpace;
   const stoneRoughness=textured('terraza-losas-roughness-36.webp',1,1);stoneRoughness.colorSpace=THREE.NoColorSpace;
   // Asfalto PBR: mapa original, normal y rugosidad a la resolución nativa de 1024.
-  const asphaltNormal=textured('asfalto-normal.webp',22,22); asphaltNormal.colorSpace=THREE.NoColorSpace;
-  const asphaltRough=textured('asfalto-roughness.webp',22,22); asphaltRough.colorSpace=THREE.NoColorSpace;
+  const asphaltNormal=textured('asfalto-normal.webp',1,1); asphaltNormal.colorSpace=THREE.NoColorSpace;
+  const asphaltRough=textured('asfalto-roughness.webp',1,1); asphaltRough.colorSpace=THREE.NoColorSpace;
   const roadMatPhoto=new THREE.MeshPhysicalMaterial({map:asphaltTex,normalMap:asphaltNormal,
     normalScale:new THREE.Vector2(.38,.38),roughnessMap:asphaltRough,
-    color:0xc7c9ce,roughness:.67,metalness:.08,clearcoat:.28,clearcoatRoughness:.28});
+    color:0xc7c9ce,roughness:.94,metalness:0,clearcoat:.06,clearcoatRoughness:.68});
   // Material para avenidas longitudinales: las vetas no se estiran en la dirección errónea.
-  const asphaltLong=textured('asfalto-nocturno.webp',44,1.2);
-  const asphaltLongNormal=textured('asfalto-normal.webp',44,1.2);asphaltLongNormal.colorSpace=THREE.NoColorSpace;
+  const asphaltLong=textured('asfalto-ciudad-51.webp',1,1);
+  const asphaltLongNormal=textured('asfalto-normal.webp',1,1);asphaltLongNormal.colorSpace=THREE.NoColorSpace;
   const roadMatLong=new THREE.MeshStandardMaterial({map:asphaltLong,normalMap:asphaltLongNormal,
-    normalScale:new THREE.Vector2(.22,.22),color:0xabb2bb,roughness:.6,metalness:.12});
+    normalScale:new THREE.Vector2(.22,.22),color:0xabb2bb,roughness:.95,metalness:0,roughnessMap:asphaltRough});
+  // Texture scale in metres, independent of street length and orientation.
+  function asphaltBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++){const face=Math.floor(i/4);const a=face<2?d:w,b=face===2||face===3?d:h;uv.setXY(i,uv.getX(i)*a/6.4,uv.getY(i)*b/6.4);}uv.needsUpdate=true;return g;}
   const laneMat = new THREE.MeshBasicMaterial({color:0x85796a});
   const white = new THREE.MeshBasicMaterial({color:0xffe3b8,toneMapped:false});
   const red = new THREE.MeshBasicMaterial({color:0xf24b40,toneMapped:false});
-  const add = (geo,mat,x=0,y=0,z=0,p=world) => {const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);p.add(o);return o;};
+  let defaultParent=world;
+  const add = (geo,mat,x=0,y=0,z=0,p=defaultParent) => {const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);p.add(o);return o;};
   // Azotea física: solo existe al activar «Ciudad 3D». El set del podcast se
   // conserva en el grupo principal, en las mismas coordenadas en ambos modos.
   const roof = new THREE.Group();roof.name='Arquitectura de la terraza';world.add(roof);
@@ -62,10 +81,12 @@ export function createCityWorld(THREE) {
     for(let j=0;j<4;j++){fg.beginPath();fg.moveTo(c*64+rand(3,59),r*64+rand(3,59));fg.lineTo(c*64+rand(3,59),r*64+rand(3,59));fg.stroke();}
   }
   const floorTexture = new THREE.CanvasTexture(floorCanvas);floorTexture.colorSpace=THREE.SRGBColorSpace;
+  const floorIrradiance=textured('irradiancia-52.png');floorIrradiance.colorSpace=THREE.NoColorSpace;floorIrradiance.channel=0;
+  const pavilionWood=textured('madera-pergola-52.webp');
   // La cara SUPERIOR del pavimento está exactamente en y=0, igual que las patas de sillones y mesa.
   const floor=add(new THREE.BoxGeometry(9.1,.18,7.5),new THREE.MeshPhysicalMaterial({map:stoneTex,normalMap:stoneNormal,
     normalScale:new THREE.Vector2(.25,.25),roughnessMap:stoneRoughness,
-    color:0xe6dacf,roughness:.96,metalness:.02,clearcoat:.08,clearcoatRoughness:.82}),0,-.09,0,roof);
+    color:0xe6dacf,roughness:.81,metalness:.02,clearcoat:.16,clearcoatRoughness:.45,lightMap:floorIrradiance,lightMapIntensity:1.15}),0,-.09,0,roof);
   // Base de la torre bajo la terraza, fachada y cornisas.
   add(new THREE.BoxGeometry(9.0,27,7.4),wall,0,-13.59,0,roof);
   add(new THREE.BoxGeometry(9.3,.25,7.7),steel,0,-.28,0,roof);
@@ -95,8 +116,8 @@ export function createCityWorld(THREE) {
     normalMap:stoneNormal,roughnessMap:stoneRoughness,color:0xb7aaa0,roughness:.95}),
     -.9,-.09,4.71,roof);
   add(new THREE.BoxGeometry(6.7,27.0,2.7),wall,-.9,-13.59,4.77,roof);
-  const darkWood=new THREE.MeshPhysicalMaterial({color:0x32271f,metalness:.02,roughness:.63,clearcoat:.12});
-  const timber=new THREE.MeshPhysicalMaterial({color:0x7d5540,metalness:0,roughness:.68,clearcoat:.12});
+  const darkWood=new THREE.MeshPhysicalMaterial({map:pavilionWood,normalMap:wood53.normalMap,roughnessMap:wood53.roughnessMap,normalScale:new THREE.Vector2(.19,.19),color:0x796656,metalness:0,roughness:.88,clearcoat:.08});
+  const timber=new THREE.MeshPhysicalMaterial({map:pavilionWood,normalMap:wood53.normalMap,roughnessMap:wood53.roughnessMap,normalScale:new THREE.Vector2(.23,.23),color:0xc4a38a,metalness:0,roughness:.90,clearcoat:.08});
   const copper=new THREE.MeshStandardMaterial({color:0x947459,metalness:.58,roughness:.32});
   const illuminatedGlass=new THREE.MeshPhysicalMaterial({color:0x766959,metalness:.10,roughness:.16,
     transparent:true,opacity:.80,side:THREE.DoubleSide});
@@ -163,10 +184,7 @@ export function createCityWorld(THREE) {
   const contactTex=new THREE.CanvasTexture(contactCanvas);contactTex.colorSpace=THREE.SRGBColorSpace;
   const contactMat=new THREE.MeshBasicMaterial({map:contactTex,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  for(const [x,z,w,d] of [[0,-1.1,1.8,1.7],[0,1.1,1.8,1.7],[0,0,1.45,1.45]]){
-    const shadow=add(new THREE.PlaneGeometry(w,d),contactMat,x,.013,z,roof);
-    shadow.rotation.x=-Math.PI/2;
-  }
+  // Contact shadows of the podcast furniture are already in app/main.js.
   // Las cuatro jardineras tridimensionales con planos alfa del pabellón
   // sustituyen las antiguas macetas de hojas esféricas de aspecto artificial.
 
@@ -179,9 +197,10 @@ export function createCityWorld(THREE) {
   const waterfrontY=groundY+.10;
   // Edificio del hotel y Brooklyn Bridge Park, antes del río.
   const brickPark=new THREE.MeshStandardMaterial({color:0x665d53,roughness:.93});
-  const grassMat=new THREE.MeshStandardMaterial({color:0x213e32,roughness:1});
+  const grassColor=textured('cesped-color-53.webp',1,1),grassNormal=textured('cesped-normal-53.webp',1,1);grassNormal.colorSpace=THREE.NoColorSpace;
+  const grassMat=new THREE.MeshStandardMaterial({map:grassColor,normalMap:grassNormal,normalScale:new THREE.Vector2(.29,.29),color:0xadc0a1,roughness:1});
   const parkSoil=new THREE.MeshStandardMaterial({color:0x292f2c,roughness:1});
-  const sidewalkMat=new THREE.MeshStandardMaterial({color:0x696963,roughness:.95});
+  const sidewalkMat=new THREE.MeshStandardMaterial({...concrete53,color:0xb8b7af,normalScale:new THREE.Vector2(.23,.23),roughness:1});
   // Materiales 2K nativos, generados píxel a píxel para la piedra y hormigón de la ribera.
   // No proceden de Google Maps, no son una fotografía ampliada ni un sustituto de fotogrametría.
   const pierStoneMap=textured('paseo-brooklyn-piedra-39.webp',44,1.3);
@@ -199,14 +218,14 @@ export function createCityWorld(THREE) {
     normalScale:new THREE.Vector2(.24,.24),roughnessMap:quayConcreteRough,
     color:0xc6c5c2,roughness:.92,metalness:0});
 
-  const curbMat=new THREE.MeshStandardMaterial({color:0x928b83,roughness:.82});
+  const curbMat=new THREE.MeshStandardMaterial({...concrete53,color:0xd2c7b9,normalScale:new THREE.Vector2(.27,.27),roughness:1});
   add(new THREE.BoxGeometry(440,.28,74),brickPark,0,groundY-.14,-26);
   // El paseo público, los parterres y una ribera RECTILÍNEA; peatones solo en senderos visibles.
   add(new THREE.BoxGeometry(292,.065,7.0),pierStone,0,waterfrontY+.025,-57);
   add(new THREE.BoxGeometry(290,.085,4.5),pierStone,0,waterfrontY+.025,-34);
   add(new THREE.BoxGeometry(440,.32,1.75),quayConcrete,0,waterfrontY-.14,-65.1);
   for(const [x,z,w,d] of [[-140,-44,45,13],[-65,-46,44,12],[36,-45,34,13],[118,-46,40,13],[-9,-23,24,9]]){
-    add(new THREE.BoxGeometry(w,.09,d),grassMat,x,waterfrontY+.03,z);
+    add(asphaltBox(w,.09,d),grassMat,x,waterfrontY+.03,z);
   }
   // Pequeños embarcaderos de Pier 1 y tablones de ribera. Geometría 3D
   // bajo el mirador, con sombras y pilotes; no interrumpen el canal navegable.
@@ -264,12 +283,13 @@ export function createCityWorld(THREE) {
   const leafTex=texLoader.load(texturaBrooklyn('arbol-ribera-hojas-38.webp'),undefined,undefined,
     ()=>console.warn('No se pudieron cargar las copas del parque'));
   leafTex.colorSpace=THREE.SRGBColorSpace;
-  const leafMat=new THREE.MeshStandardMaterial({map:leafTex,transparent:true,
-    alphaTest:.14,side:THREE.DoubleSide,depthWrite:true,roughness:1,
+  const leafMat=new THREE.MeshStandardMaterial({map:leafTex,transparent:false,
+    alphaTest:.26,side:THREE.DoubleSide,depthWrite:true,roughness:1,
     color:0xc2c9b9});
-  const treeBark=new THREE.MeshStandardMaterial({color:0x423c33,roughness:1});
+  const barkColor=textured('corteza-color-53.webp',2,2),barkNormal=textured('corteza-normal-53.webp',2,2);barkNormal.colorSpace=THREE.NoColorSpace;
+  const treeBark=new THREE.MeshStandardMaterial({map:barkColor,normalMap:barkNormal,normalScale:new THREE.Vector2(.55,.55),color:0xc4b8a9,roughness:1});
   const treeTrunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.115,.19,4.6,8),treeBark,treeCount);
-  const treeCrowns=new THREE.InstancedMesh(new THREE.PlaneGeometry(7.8,7.9),leafMat,treeCount*2);
+  const treeCrowns=new THREE.InstancedMesh(new THREE.PlaneGeometry(7.8,7.9),leafMat,treeCount*3);
   const treeBranchGeo=new THREE.CylinderGeometry(.055,.085,2.1,6);
   const treeBranches=new THREE.InstancedMesh(treeBranchGeo,treeBark,treeCount*3);
   const treeObj=new THREE.Object3D();
@@ -281,10 +301,11 @@ export function createCityWorld(THREE) {
     const sz=rand(.72,1.3),h=4.5*sz;
     treeObj.position.set(x,groundY+h*.5+.05,z);treeObj.rotation.set(0,0,0);
     treeObj.scale.set(sz,sz,sz);treeObj.updateMatrix();treeTrunks.setMatrixAt(i,treeObj.matrix);
-    for(let side=0;side<2;side++){
+    const crownAngle=random()*Math.PI;
+    for(let side=0;side<3;side++){
       treeObj.position.set(x,groundY+5.45*sz,z);
-      treeObj.rotation.set(0,random()*Math.PI+side*Math.PI/2,0);
-      treeObj.scale.set(sz,sz,sz);treeObj.updateMatrix();treeCrowns.setMatrixAt(i*2+side,treeObj.matrix);
+      treeObj.rotation.set(side===2?.22:0,crownAngle+side*Math.PI/3,0);
+      treeObj.scale.set(sz,sz,sz);treeObj.updateMatrix();treeCrowns.setMatrixAt(i*3+side,treeObj.matrix);
     }
     for(let branch=0;branch<3;branch++){
       const a=branch*2.094+random()*.35;
@@ -298,7 +319,7 @@ export function createCityWorld(THREE) {
     inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=false;world.add(inst);
   }
   // Bancos y papeleras junto al paseo; no obstruyen las calles ni el agua.
-  const benchWood=new THREE.MeshStandardMaterial({color:0x68584b,roughness:.87});
+  const benchWood=new THREE.MeshStandardMaterial({...wood53,color:0xb0a092,normalScale:new THREE.Vector2(.23,.23),roughness:1});
   for(const x of [-145,-95,-45,20,71,119]){
     add(new THREE.BoxGeometry(2.1,.12,.56),benchWood,x,groundY+.53,-38.3);
     add(new THREE.BoxGeometry(2.1,.60,.11),benchWood,x,groundY+.97,-38.62);
@@ -306,12 +327,29 @@ export function createCityWorld(THREE) {
     add(new THREE.CylinderGeometry(.17,.17,.79,9),charcoal,x+3.0,groundY+.42,-38.5);
   }
   // Furman Street está detrás de la terraza y no se cruza con el río.
-  const brooklynStreet=add(new THREE.BoxGeometry(370,.05,8),roadMatLong,0,groundY+.045,41);
+  const brooklynStreet=add(asphaltBox(370,.05,8),roadMatLong,0,groundY+.045,41);
   for(const zz of [35.4,46.4])add(new THREE.BoxGeometry(370,.09,2.25),sidewalkMat,0,groundY+.07,zz);
-  const laneMark=new THREE.MeshBasicMaterial({color:0x9d967f});
+  const roadPaintTex=textured('pintura-vial-51.webp');
+  const roadPaintOpts={map:roadPaintTex,roughness:.92,metalness:0,alphaTest:.5};
+  const laneMark=new THREE.MeshStandardMaterial({...roadPaintOpts,color:0xbfa058});
+  const edgePaint=new THREE.MeshStandardMaterial({...roadPaintOpts,color:0xd1d3ce});
+  const curbRoad=new THREE.MeshStandardMaterial({...concrete53,color:0xc9c6bf,normalScale:new THREE.Vector2(.28,.28),roughness:1});
+  const drainMat=new THREE.MeshStandardMaterial({color:0x313339,metalness:.55,roughness:.8});
+  function roadDetail(x,z,width,length,alongX,hasIntersections=false){
+    const side=width/2;
+    for(const sign of [-1,1]){
+      add(new THREE.BoxGeometry(alongX?length:.09,.012,alongX?.09:length),edgePaint,x+(alongX?0:sign*(side-.33)),groundY+.081,z+(alongX?sign*(side-.33):0));
+      if(!hasIntersections){add(new THREE.BoxGeometry(alongX?length:.24,.18,alongX?.24:length),curbRoad,x+(alongX?0:sign*(side+.12)),groundY+.11,z+(alongX?sign*(side+.12):0));}
+    }
+  }
+  roadDetail(0,41,8,370,true);
+  for(let x=-165;x<=165;x+=18)for(const z of [37.18,44.82]){
+    add(new THREE.BoxGeometry(.62,.014,.32),drainMat,x,groundY+.079,z);
+    for(let k=0;k<4;k++)add(new THREE.BoxGeometry(.035,.008,.26),steel,x-.23+k*.15,groundY+.09,z);
+  }
   for(let x=-165;x<=165;x+=14)add(new THREE.BoxGeometry(5,.012,.085),laneMark,x,groundY+.082,41);
   // Señalización y pasos peatonales sobre la calle realmente visible desde la terraza.
-  const crossingPaint=new THREE.MeshStandardMaterial({color:0xabb0ac,roughness:.89});
+  const crossingPaint=new THREE.MeshStandardMaterial({...roadPaintOpts,color:0xc7c8bd});
   for(const cx of [-73,38,119])for(let stripe=0;stripe<7;stripe++)
     add(new THREE.BoxGeometry(.60,.011,5.7),crossingPaint,cx+stripe*.88,groundY+.09,41);
   // EAST RIVER. El agua permanece libre: no hay más vehículos circulando sobre ella.
@@ -324,7 +362,8 @@ export function createCityWorld(THREE) {
   const shoreAtlas=new THREE.CanvasTexture(shoreCanvas);shoreAtlas.colorSpace=THREE.SRGBColorSpace;
   const waterUniforms={uTime:{value:0},uNormal:{value:waterNormal},uShore:{value:shoreAtlas},
     uFerryA:{value:-170},uFerryB:{value:140},uWaterY:{value:groundY+.075},
-    uBridgeHeight:{value:groundY+14.46},uBridgeFrom:{value:new THREE.Vector2(58,-61)},uBridgeTo:{value:new THREE.Vector2(183,-216)}};
+    uMirror:{value:shoreAtlas},uMirrorMatrix:{value:new THREE.Matrix4()},uMirrorReady:{value:0},
+    uBridgeHeight:{value:groundY+15.04},uBridgeFrom:{value:new THREE.Vector2(58,-61)},uBridgeTo:{value:new THREE.Vector2(183,-216)}};
   const waterMat=new THREE.ShaderMaterial({uniforms:waterUniforms,fog:false,depthWrite:true,
     vertexShader:`
       varying vec2 vUvWater; varying vec3 vWaterWorld;
@@ -342,6 +381,7 @@ export function createCityWorld(THREE) {
       precision highp float;
       varying vec2 vUvWater; varying vec3 vWaterWorld;
       uniform float uTime; uniform sampler2D uNormal; uniform sampler2D uShore;
+      uniform sampler2D uMirror; uniform mat4 uMirrorMatrix; uniform float uMirrorReady;
       uniform float uFerryA;uniform float uFerryB;
       uniform float uWaterY,uBridgeHeight; uniform vec2 uBridgeFrom,uBridgeTo;
       float gaussian(float a,float width){return exp(-a*a/max(width*width,0.001));}
@@ -363,13 +403,14 @@ export function createCityWorld(THREE) {
       // Wake is a world-space, tapered V behind the stern, not a plane attached
       // to the boat. Direction +/-1 corresponds to its actual X movement.
       float boatWake(float bx,float bz,float direction){
-        float aft=(bx-vWaterWorld.x)*direction-6.6;
+        float aft=(bx-vWaterWorld.x)*direction-12.1;
         float transverse=abs(vWaterWorld.z-bz);
         float tail=smoothstep(0.0,2.0,aft)*(1.0-smoothstep(30.0,49.0,aft));
-        float width=1.3+max(aft,0.0)*.28;
+        float width=2.15+max(aft,0.0)*.32;
         float arms=gaussian(transverse-width,.45+.025*max(aft,0.0));
-        float core=gaussian(transverse,1.45+.055*max(aft,0.0))*exp(-max(aft,0.0)*.075);
-        float ripples=.36+.64*pow(abs(sin(aft*2.7+transverse*1.9-uTime*1.3)),2.0);
+        float core=(gaussian(transverse-2.14,.72+.055*max(aft,0.0))+.25*gaussian(transverse,1.2+.04*max(aft,0.0)))*exp(-max(aft,0.0)*.075);
+        float noise=sin(aft*1.23+transverse*3.61-uTime*.83)*sin(aft*2.73-transverse*1.77+uTime*.62);
+        float ripples=.24+.76*pow(abs(sin(aft*2.7+transverse*1.9-uTime*1.3+noise*1.8)),2.0);
         return tail*(arms*.64+core*.34)*ripples;
       }
       // Reflected ray meets the actual bridge deck height. Distance to the
@@ -383,8 +424,8 @@ export function createCityWorld(THREE) {
         float len=length(axis);vec2 tangent=axis/len;
         vec2 q=p-uBridgeFrom;
         float along=dot(q,tangent),across=dot(q,vec2(-tangent.y,tangent.x));
-        float edges=gaussian(abs(across)-4.2,.85+min(t*.004,1.5));
-        float lamps=.30+.70*pow(.5+.5*cos(along*6.283185*79.0/len),5.0);
+        float edges=gaussian(abs(across)-6.15,.85+min(t*.004,1.5));
+        float lamps=.30+.70*pow(.5+.5*cos(along*6.283185*37.0/len),5.0);
         float ends=smoothstep(0.0,3.0,along)*(1.0-smoothstep(len-3.0,len,along));
         return vec3(.95,.54,.23)*edges*lamps*ends*fresnel*.46*exp(-t*.0025);
       }
@@ -395,7 +436,7 @@ export function createCityWorld(THREE) {
         // Tercer plano de onda a escala grande: rompe el patrón periódico de
         // normales, de noche es más importante la discontinuidad del reflejo.
         vec3 n3=texture2D(uNormal,t*.33+vec2(-uTime*.005,uTime*.006)).xyz*2.0-1.0;
-        vec2 normalXY=(n1.xy*.49+n2.xy*.35+n3.xy*.16)*.58;
+        vec2 normalXY=(n1.xy*.49+n2.xy*.35+n3.xy*.16)*.48;
         vec3 N=normalize(vec3(normalXY.x,1.0,-normalXY.y));
         vec3 V=normalize(cameraPosition-vWaterWorld);
         // Schlick for air/water interface: F0 approximately 0.0204.
@@ -417,6 +458,14 @@ export function createCityWorld(THREE) {
         float edge=smoothstep(0.0,.025,shoreUV.x)*smoothstep(0.0,.025,1.0-shoreUV.x);
         float bankWeight=shoreValid*edge*bank.a*(.20+.52*fres);
         color=mix(color,bank.rgb*.75,bankWeight);
+        vec4 mirrorClip=uMirrorMatrix*vec4(vWaterWorld,1.0);
+        vec2 mirrorUV=mirrorClip.xy/max(mirrorClip.w,.001)*.5+.5;
+        mirrorUV+=normalXY*vec2(.013,.025)*(.45+.55*fres);
+        float mirrorValid=step(0.0,mirrorUV.x)*step(mirrorUV.x,1.0)*step(0.0,mirrorUV.y)*step(mirrorUV.y,1.0)*step(.001,mirrorClip.w);
+        vec3 mirrorRGB=texture2D(uMirror,clamp(mirrorUV,0.0,1.0)).rgb;
+        float mirrorEdge=smoothstep(0.0,.045,mirrorUV.x)*smoothstep(0.0,.045,1.0-mirrorUV.x)*smoothstep(0.0,.045,mirrorUV.y)*smoothstep(0.0,.045,1.0-mirrorUV.y);
+        float mirrorMix=uMirrorReady*mirrorValid*mirrorEdge;
+        color=mix(color,mix(deep,mirrorRGB,.05+.90*fres),mirrorMix*.88);
         // Reflejos de fuentes concretas de ribera; sin franjas de neón periódicas.
         float jitter=normalXY.x*19.0+1.1*sin(vWaterWorld.z*1.32+uTime*.36)
                     +.65*sin(vWaterWorld.x*.79-vWaterWorld.z*1.19+uTime*.55);
@@ -429,22 +478,22 @@ export function createCityWorld(THREE) {
         glows+=vec3(.86,.57,.30)*reflectedLight(202.,-199.,4.7,jitter)*.29;
         // Estelas especulares ligadas a los ferris animados: posición común
         // con sus luces y el movimiento real, nunca halos flotantes fijos.
-        float ferryAReach=exp(-abs(vWaterWorld.z+108.0)*.074);
-        float ferryBReach=exp(-abs(vWaterWorld.z+165.0)*.074);
-        glows+=vec3(.85,.71,.47)*reflectedLight(uFerryA,-108.,1.25,jitter*.4)*.16*ferryAReach;
-        glows+=vec3(.52,.69,.77)*reflectedLight(uFerryB,-165.,1.15,jitter*.4)*.14*ferryBReach;
+        float ferryAReach=exp(-abs(vWaterWorld.z+116.0)*.074);
+        float ferryBReach=exp(-abs(vWaterWorld.z+150.0)*.074);
+        glows+=vec3(.85,.71,.47)*reflectedLight(uFerryA,-116.,1.25,jitter*.4)*.16*ferryAReach;
+        glows+=vec3(.52,.69,.77)*reflectedLight(uFerryB,-150.,1.15,jitter*.4)*.14*ferryBReach;
         float nearBank=exp(-abs(vWaterWorld.z+66.0)*.021);
         glows+=vec3(.44,.26,.13)*nearBank*.12*pow(.55+.45*sin(vWaterWorld.x*.17+uTime*.37),5.0);
         // Foam/turbulence remains behind each moving hull. No leading wake.
-        float wake=boatWake(uFerryA,-108.0,-1.0)+boatWake(uFerryB,-165.0,1.0);
-        color+=glows*(.25+.75*fres);
-        color+=bridgeReflection(reflected,fres);
-        color=mix(color,vec3(.09,.13,.15),clamp(wake*.32,0.0,.65));
+        float wake=boatWake(uFerryA,-116.0,-1.0)+boatWake(uFerryB,-150.0,1.0);
+        color+=glows*(.25+.75*fres)*(1.0-.65*mirrorMix);
+        color+=bridgeReflection(reflected,fres)*(1.0-.7*mirrorMix);
+        color=mix(color,vec3(.12,.15,.16),clamp(wake*(.28+.24*fres),0.0,.65));
         // Grazing-angle horizon glint: discontinuous, tied to the wave normals.
         float axial=pow(max(dot(reflect(-V,N),normalize(vec3(.20,.30,-.91))),0.0),92.0);
         color+=vec3(.15,.20,.27)*axial*(.015+.10*fres);
         // Brillo disperso de luna a baja intensidad.
-        float moon=pow(max(dot(N,normalize(vec3(.13,.92,-.27))),0.0),120.0);
+        float moon=pow(max(dot(reflect(-V,N),normalize(vec3(.35,.50,-.79))),0.0),100.0);
         color+=vec3(.23,.32,.44)*moon*(.045+.16*fres);
         // Pequeñas crestas de espuma y destellos dispersos, no franjas planas
         // repetidas. La amplitud se atenúa para conservar un East River oscuro.
@@ -479,27 +528,52 @@ export function createCityWorld(THREE) {
   const roadSegments=[-216,-252,-288,-324,-360,-396,-432];
   const dashPositions=[];
   for(const rz of roadSegments){
-    add(new THREE.BoxGeometry(710,.055,6.8),roadMatLong,0,groundY+.045,rz);
-    for(let x=-345;x<345;x+=15)dashPositions.push([x,rz]);
+    add(asphaltBox(710,.055,6.8),roadMatLong,0,groundY+.045,rz);
+    for(let x=-345;x<345;x+=11){if(Array.from({length:19},(_,j)=>-325+j*36).some(cx=>Math.abs(cx-x)<6))continue;dashPositions.push([x,rz]);}
+    // Curbs and pavements between intersections, never across a junction.
+    for(let j=0;j<18;j++)for(const side of [-1,1]){
+      const cx=-325+j*36+18;
+      add(new THREE.BoxGeometry(27.6,.13,1.5),sidewalkMat,cx,groundY+.07,rz+side*4.23);
+      add(new THREE.BoxGeometry(27.6,.19,.22),curbRoad,cx,groundY+.10,rz+side*3.5);
+      add(new THREE.BoxGeometry(27.4,.012,.07),edgePaint,cx,groundY+.082,rz+side*3.03);
+    }
   }
-  const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(4.6,.009,.06),laneMark,dashPositions.length);
+  const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(3.4,.009,.085),laneMark,dashPositions.length);
   const dashD=new THREE.Object3D();
   dashPositions.forEach(([x,z],i)=>{dashD.position.set(x,groundY+.082,z);dashD.rotation.set(0,0,0);dashD.scale.set(1,1,1);dashD.updateMatrix();dashes.setMatrixAt(i,dashD.matrix);});
   dashes.instanceMatrix.needsUpdate=true;dashes.frustumCulled=false;world.add(dashes);
   for(let x=-325;x<=325;x+=36){
-    add(new THREE.BoxGeometry(7.2,.045,265),roadMatPhoto,x,groundY+.045,-332);
+    // Split at junctions: no overlapping asphalt planes or distant z-fighting.
+    const cuts=[-464.5,...roadSegments.slice().reverse(),-199.5];
+    for(let k=0;k<cuts.length-1;k++){
+      const a=cuts[k]+(k===0?0:3.4),b=cuts[k+1]-(k===cuts.length-2?0:3.4);
+      if(b>a)add(asphaltBox(7.2,.055,b-a),roadMatPhoto,x,groundY+.045,(a+b)/2);
+    }
+    for(let z=-455;z<-205;z+=11){if(roadSegments.some(r=>Math.abs(r-z)<6))continue;add(new THREE.BoxGeometry(.085,.009,3.4),laneMark,x,groundY+.083,z);}
+    for(let j=0;j<roadSegments.length-1;j++)for(const side of [-1,1]){
+      const z=(roadSegments[j]+roadSegments[j+1])/2;
+      add(new THREE.BoxGeometry(1.48,.13,27.6),sidewalkMat,x+side*4.45,groundY+.07,z);
+      add(new THREE.BoxGeometry(.22,.19,27.6),curbRoad,x+side*3.71,groundY+.10,z);
+      add(new THREE.BoxGeometry(.07,.012,27.3),edgePaint,x+side*3.25,groundY+.084,z);
+    }
   }
-  // Pasos de peatones alineados a las calzadas de Manhattan.
-  for(const cx of [-190,-30,149])for(const rz of [-252,-324]){
-    for(let stripe=0;stripe<6;stripe++)
-      add(new THREE.BoxGeometry(.57,.012,5.65),crossingPaint,cx+stripe*.86,groundY+.091,rz);
+  // Markings at selected visible junctions: aligned to both axes, stop lines outside zebra crossings.
+  for(const cx of [-181,-37,143])for(const rz of [-216,-252,-288,-324]){
+    for(const sign of [-1,1]){
+      for(let k=0;k<6;k++){
+        add(new THREE.BoxGeometry(.48,.008,1.65),crossingPaint,cx-2.7+k*1.08,groundY+.092,rz+sign*4.35);
+        add(new THREE.BoxGeometry(1.65,.008,.48),crossingPaint,cx+sign*4.5,groundY+.092,rz-2.7+k*1.08);
+      }
+      add(new THREE.BoxGeometry(2.9,.009,.14),edgePaint,cx+sign*1.5,groundY+.091,rz+sign*5.43);
+      add(new THREE.BoxGeometry(.14,.009,2.8),edgePaint,cx+sign*5.65,groundY+.091,rz-sign*1.45);
+    }
   }
   // Semáforos urbanos junto a los cruces visibles: postes y tres ópticas,
   // la fase lumínica se modela con materiales emisivos económicos.
   const trafficHousing=new THREE.MeshStandardMaterial({color:0x343934,roughness:.73});
   const signalOff=new THREE.MeshBasicMaterial({color:0x332e22});
   const signalGreen=new THREE.MeshBasicMaterial({color:0x4ea780,toneMapped:false});
-  for(const sx of [-190,-30,149]){
+  for(const sx of [-181,-37,143]){
     const sy=groundY+4.1,sz=-252;
     add(new THREE.CylinderGeometry(.068,.078,4.6,8),lampDarkPlaceholder(),sx,groundY+2.32,sz+4.1);
     add(new THREE.BoxGeometry(.12,.12,1.95),trafficHousing,sx,sy,sz+3.18);
@@ -565,16 +639,16 @@ export function createCityWorld(THREE) {
   const lampPoolTexture=new THREE.CanvasTexture((()=>{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
     const c=canvas.getContext('2d'),g=c.createRadialGradient(64,64,1,64,64,64);
-    g.addColorStop(0,'rgba(247,179,94,.26)');g.addColorStop(.5,'rgba(211,151,91,.085)');
+    g.addColorStop(0,'rgba(252,207,155,.31)');g.addColorStop(.32,'rgba(248,200,145,.23)');g.addColorStop(.67,'rgba(229,173,112,.095)');
     g.addColorStop(1,'rgba(155,112,69,0)');c.fillStyle=g;c.fillRect(0,0,128,128);
     return canvas;
   })());
   lampPoolTexture.colorSpace=THREE.SRGBColorSpace;
-  const lampPools=new THREE.InstancedMesh(new THREE.PlaneGeometry(5.4,5.4),
+  const lampPools=new THREE.InstancedMesh(new THREE.PlaneGeometry(9.2,9.2),
     new THREE.MeshBasicMaterial({map:lampPoolTexture,transparent:true,depthWrite:false,
       blending:THREE.AdditiveBlending,side:THREE.DoubleSide}),streetPositions.length);
   streetPositions.forEach((p,i)=>{
-    lg.position.set(p.x,groundY+.092,p.z);lg.rotation.set(-Math.PI/2,0,0);
+    lg.position.set(p.x+.72,groundY+.092,p.z);lg.rotation.set(-Math.PI/2,0,0);
     lg.scale.set(1,1,1);lg.updateMatrix();lampPools.setMatrixAt(i,lg.matrix);
   });
   lampPools.instanceMatrix.needsUpdate=true;lampPools.frustumCulled=false;world.add(lampPools);
@@ -591,7 +665,7 @@ export function createCityWorld(THREE) {
   const glowGeometry=new THREE.BufferGeometry();
   glowGeometry.setAttribute('position',new THREE.Float32BufferAttribute(glowPositions,3));
   const glowPoints=new THREE.Points(glowGeometry,new THREE.PointsMaterial({
-    color:0xffcb91,size:4.2,sizeAttenuation:true,map:haloTexture,
+    color:0xffdfb3,size:1.65,sizeAttenuation:true,map:haloTexture,
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:true}));
   glowPoints.frustumCulled=false;world.add(glowPoints);
   // Bolardos de ribera y bordillo junto al parque: profundidad desde el estudio.
@@ -604,65 +678,8 @@ export function createCityWorld(THREE) {
   }
   bollards.instanceMatrix.needsUpdate=true;bollards.frustumCulled=false;world.add(bollards);
 
-  // BROOKLYN BRIDGE: a la DERECHA del horizonte, suspendido entre ambas riberas.
-  // Geometría propia inspirada en el puente real, NO el asset de Virtual Desktop.
-  const brFrom=new THREE.Vector3(58,0,-61);
-  const brTo=new THREE.Vector3(183,0,-216);
-  const brLength=Math.hypot(brTo.x-brFrom.x,brTo.z-brFrom.z);
-  const bridgeAngle=Math.atan2(-(brTo.z-brFrom.z),brTo.x-brFrom.x);
-  const brCenter=new THREE.Vector3((brFrom.x+brTo.x)/2,0,(brFrom.z+brTo.z)/2);
-  const bridge=new THREE.Group();bridge.name='Brooklyn Bridge (interpretación 3D)';
-  bridge.position.copy(brCenter);bridge.rotation.y=bridgeAngle;world.add(bridge);
-  const deckY=groundY+13.5;
-  const deckMat=new THREE.MeshStandardMaterial({color:0x31353b,metalness:.39,roughness:.65});
-  const stoneTower=new THREE.MeshStandardMaterial({color:0xa29b8c,roughness:.94});
-  const cableMat=new THREE.MeshStandardMaterial({color:0x5d5e5c,metalness:.62,roughness:.46});
-  const half=brLength/2;
-  const addBr=(g,m,x,y,z)=>add(g,m,x,y,z,bridge);
-  addBr(new THREE.BoxGeometry(brLength,1.45,8.2),deckMat,0,deckY,0);
-  for(const zz of [-4.15,4.15]){
-    addBr(new THREE.BoxGeometry(brLength,.15,.16),bronze,0,deckY+.9,zz);
-    addBr(new THREE.BoxGeometry(brLength,.09,.07),warm,0,deckY+.96,zz);
-  }
-  // Dos torres de mampostería, con aberturas y dovelas a escala realista.
-  const towerXs=[-half*.48,half*.48];
-  for(const tx of towerXs){
-    for(const xx of [-3.55,3.55]){
-      addBr(new THREE.BoxGeometry(2.4,28.5,2.8),stoneTower,tx+xx,deckY+14.7,0);
-      addBr(new THREE.BoxGeometry(2.9,1.05,3.1),stoneTower,tx+xx,deckY+29.2,0);
-    }
-    addBr(new THREE.BoxGeometry(10.2,3.4,3.1),stoneTower,tx,deckY+27.2,0);
-    addBr(new THREE.BoxGeometry(10.2,1.2,3.15),stoneTower,tx,deckY+18.3,0);
-  }
-  const high=deckY+27;
-  function cableH(x){
-    const ax=Math.abs(x),span=Math.abs(towerXs[1]);
-    if(ax<=span)return deckY+10+17*(ax/span)**2;
-    return deckY+10+17*((half-ax)/(half-span))**2;
-  }
-  for(const zz of [-3.8,3.8]){
-    const curvePts=[];
-    for(let i=0;i<=80;i++){
-      const x=-half+brLength*i/80;curvePts.push(v3(x,cableH(x),zz));
-    }
-    const path=new THREE.CatmullRomCurve3(curvePts);
-    addBr(new THREE.TubeGeometry(path,154,.072,5,false),cableMat,0,0,0);
-    const n=55,rods=new THREE.InstancedMesh(new THREE.CylinderGeometry(.022,.022,1,5),cableMat,n);
-    const ob=new THREE.Object3D();
-    for(let i=0;i<n;i++){
-      const x=-half+brLength*(i+.5)/n,h=Math.max(.2,cableH(x)-(deckY+.92));
-      ob.position.set(x,deckY+.92+h/2,zz);ob.rotation.set(0,0,0);ob.scale.set(1,h,1);
-      ob.updateMatrix();rods.setMatrixAt(i,ob.matrix);
-    }
-    rods.instanceMatrix.needsUpdate=true;rods.frustumCulled=false;bridge.add(rods);
-  }
-  const tinyLamps=new THREE.InstancedMesh(new THREE.SphereGeometry(.12,6,5),warm,160);
-  const ob=new THREE.Object3D();
-  for(let i=0;i<160;i++){
-    ob.position.set(-half+(i%80)*brLength/79,deckY+.95,i<80?-4.2:4.2);
-    ob.rotation.set(0,0,0);ob.scale.set(1,1,1);ob.updateMatrix();tinyLamps.setMatrixAt(i,ob.matrix);
-  }
-  tinyLamps.instanceMatrix.needsUpdate=true;tinyLamps.frustumCulled=false;bridge.add(tinyLamps);
+  const infrastructure=createInfrastructure(THREE,world,{add,textured,asphaltBox,roadMat:roadMatLong,groundY,warm,steel});
+  const {bridge,deckY,boats}=infrastructure;
   // Halo vertical detrás de las torres, sutil. Skyline de Manhattan queda hacia -Z.
   const skylineCanvas=document.createElement('canvas');skylineCanvas.width=512;skylineCanvas.height=256;
   const gg=skylineCanvas.getContext('2d'),ggrad=gg.createLinearGradient(0,0,0,256);
@@ -671,75 +688,6 @@ export function createCityWorld(THREE) {
   const skylineGlow=new THREE.Mesh(new THREE.PlaneGeometry(600,210),
     new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(skylineCanvas),transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide}));
   skylineGlow.position.set(0,31,-460);world.add(skylineGlow);
-  // Ferris detallados originales: cascos con proa, dos cubiertas, ventanas,
-  // barandillas, luces de navegación y estelas difusas sobre el agua.
-  const boats=[];
-  const ferryPaint=new THREE.MeshPhysicalMaterial({color:0xd5d7d2,roughness:.43,metalness:.12,clearcoat:.35});
-  const ferryDark=new THREE.MeshStandardMaterial({color:0x182934,roughness:.36,metalness:.3});
-  const ferryGlass=new THREE.MeshPhysicalMaterial({color:0x456775,roughness:.2,metalness:.15,transparent:true,opacity:.82});
-  for(let i=0;i<2;i++){
-    const g=new THREE.Group();world.add(g);
-    g.name=i?'Ferri ribera este':'Ferri nocturno East River';
-    const hullShape=new THREE.Shape();
-    hullShape.moveTo(-6.8,-1.55);hullShape.lineTo(4.5,-1.55);
-    hullShape.quadraticCurveTo(7.2,-1.0,7.5,0);
-    hullShape.quadraticCurveTo(7.2,1.0,4.5,1.55);
-    hullShape.lineTo(-6.8,1.55);hullShape.quadraticCurveTo(-7.3,0,-6.8,-1.55);
-    const hullGeo=new THREE.ExtrudeGeometry(hullShape,{depth:.8,steps:1,bevelEnabled:true,
-      bevelThickness:.11,bevelSize:.12,bevelSegments:2});
-    hullGeo.rotateX(-Math.PI/2);
-    add(hullGeo,i?ferryDark:ferryPaint,0,.14,0,g);
-    add(new THREE.BoxGeometry(10.8,.22,2.75),ferryDark,-.15,1.06,0,g);
-    add(new THREE.BoxGeometry(7.2,1.45,2.25),ferryPaint,-.65,1.88,0,g);
-    add(new THREE.BoxGeometry(5.3,.18,2.45),ferryDark,-.65,2.73,0,g);
-    add(new THREE.BoxGeometry(4.6,.98,1.55),ferryPaint,-.85,3.12,0,g);
-    add(new THREE.BoxGeometry(4.9,.15,1.75),ferryDark,-.85,3.65,0,g);
-    // Puente de mando con cristal inclinado y montantes, tal como se vería
-    // en una embarcación de servicio del East River. No usa marcas externas.
-    const pilot=new THREE.Group();pilot.position.set(1.36,3.39,0);g.add(pilot);
-    const windGeo=new THREE.BoxGeometry(.055,.55,1.29);
-    const forwardGlass=add(windGeo,ferryGlass,.78,.10,0,pilot);
-    forwardGlass.rotation.z=-.17;
-    for(const zz of [-.62,0,.62]){
-      const frame=add(new THREE.BoxGeometry(.06,.67,.038),ferryDark,.80,.13,zz,pilot);
-      frame.rotation.z=-.17;
-    }
-    add(new THREE.BoxGeometry(1.58,.08,1.5),ferryDark,.28,.49,0,pilot);
-    // Escotillas, salvavidas, defensas y ventilación: piezas próximas al usuario.
-    const orangeSafety=new THREE.MeshStandardMaterial({color:0xcf572d,roughness:.82});
-    const bumpRubber=new THREE.MeshStandardMaterial({color:0x15191a,roughness:.98});
-    for(const side of [-1,1]){
-      for(let j=0;j<3;j++){
-        const px=-5.3+j*4.3;
-        const ring=add(new THREE.TorusGeometry(.22,.055,8,12),orangeSafety,px,1.70,side*1.45,g);
-        ring.rotation.y=Math.PI/2;
-        add(new THREE.BoxGeometry(.10,.47,.09),bumpRubber,px,.58,side*1.58,g);
-      }
-      for(let j=0;j<3;j++)add(new THREE.BoxGeometry(.64,.10,.09),ferryDark,
-        -3.95+j*2.7,2.82,side*1.36,g);
-    }
-    add(new THREE.CylinderGeometry(.11,.14,.36,10),steel,-3.18,3.84,0,g);
-    add(new THREE.BoxGeometry(.80,.09,.27),ferryDark,-3.18,4.12,0,g);
-    // Franja marítima y número de cubierta, coherentes con el casco.
-    add(new THREE.BoxGeometry(10.1,.115,.041),i?ferryPaint:ferryDark,-.2,1.01,1.43,g);
-    add(new THREE.BoxGeometry(10.1,.115,.041),i?ferryPaint:ferryDark,-.2,1.01,-1.43,g);
-    for(const side of [-1,1]){
-      // Warm cabin illumination and cabin glass from both viewing directions.
-      for(let k=0;k<9;k++){
-        const xx=-4.15+k*.91;
-        add(new THREE.BoxGeometry(.54,.54,.035),k%4?ferryGlass:warm,xx,2.11,side*1.145,g);
-      }
-      for(let k=0;k<6;k++)add(new THREE.BoxGeometry(.46,.35,.035),ferryGlass,-3.05+k*.8,3.13,side*.797,g);
-      add(new THREE.BoxGeometry(12,.045,.045),steel,-.15,1.5,side*1.40,g);
-      for(let k=0;k<15;k++)add(new THREE.CylinderGeometry(.02,.02,.5,5),steel,-5.65+k*.82,1.27,side*1.4,g);
-    }
-    add(new THREE.CylinderGeometry(.028,.028,1.3,8),steel,1.52,4.3,0,g);
-    add(new THREE.SphereGeometry(.13,9,7),new THREE.MeshBasicMaterial({color:0xff564a,toneMapped:false}),
-      1.50,4.98,-.5,g);
-    add(new THREE.SphereGeometry(.13,9,7),new THREE.MeshBasicMaterial({color:0x91d9bc,toneMapped:false}),
-      1.50,4.98,.5,g);
-    boats.push(g);
-  }
   const airplane=new THREE.Group();world.add(airplane);
   for(const [i,c] of [0xfff2de,0xef4852].entries()){
     const lamp=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),new THREE.MeshBasicMaterial({color:c,toneMapped:false}));
@@ -832,6 +780,7 @@ export function createCityWorld(THREE) {
     polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   let buildingCount=0;
   const occluders=[];
+  const buildingSlots=[];
   const reflectionBoxes=[],reflectionFacades=new Map();
   // Only the opaque, axis-aligned main building volumes; exclude decorative
   // geometry, glass railings and trees. Shrink bounds to guard against edges.
@@ -859,6 +808,7 @@ export function createCityWorld(THREE) {
   const shopFrame=new THREE.MeshStandardMaterial({color:0x292f35,metalness:.37,roughness:.46});
   let shopCount=0;
   for(const {x,z} of lots){
+    const lotGroup=new THREE.Group();lotGroup.name="Edificio de respaldo";world.add(lotGroup);defaultParent=lotGroup;
     const w=rand(18,27),d=rand(19,27),dist=Math.hypot(x,z);
     let h=rand(34,77)*(z<-335?1.50:1.05);
     if(random()>.88)h+=rand(44,95);
@@ -866,6 +816,7 @@ export function createCityWorld(THREE) {
     const b=add(facadeBox(w,h,d),[facade,buildingRoof],
       x+rand(-1.5,1.5),groundY+h/2,z+rand(-1.3,1.3));
     buildingCount++;registerBlocker(b.position.x,b.position.z,w,h,d,facade);
+    buildingSlots.push({group:lotGroup,x:b.position.x,z:b.position.z,w,h,d,type:buildingCount%3===0||h>90?"office":"historic"});
     if(z>-305){
       const shade=add(new THREE.PlaneGeometry(w+7,d+7),buildingShadowMat,
         b.position.x,groundY+.123,b.position.z);
@@ -897,7 +848,7 @@ export function createCityWorld(THREE) {
         for(let wx=-frontage/2+1.1;wx<frontage/2;wx+=3.25){
           if(random()>.21)continue;
           authenticWindows.push({x:b.position.x+wx,y:groundY+floorY,
-            z:b.position.z+d*.5+.072,kind:random()>.79?1:0});
+            z:b.position.z+d*.5+.072,group:lotGroup,kind:random()>.79?1:0});
         }
       }
     }
@@ -932,10 +883,10 @@ export function createCityWorld(THREE) {
       if(buildingCount%7===0){
         add(new THREE.BoxGeometry(w+.6,.44,d+.6),stone,b.position.x,yRoof,b.position.z);
         for(const side of [-1,1])
-          add(new THREE.BoxGeometry(w+.15,.65,.22),stone,b.position.x,yRoof+.55,b.position.z+side*(d*.5),world);
+          add(new THREE.BoxGeometry(w+.15,.65,.22),stone,b.position.x,yRoof+.55,b.position.z+side*(d*.5),lotGroup);
       }
       if(buildingCount%9===0){
-        const tank=new THREE.Group();tank.position.set(b.position.x-w*.18,yRoof,b.position.z);world.add(tank);
+        const tank=new THREE.Group();tank.position.set(b.position.x-w*.18,yRoof,b.position.z);lotGroup.add(tank);
         for(const xx of [-1.05,1.05])for(const zz of [-1.05,1.05])
           add(new THREE.CylinderGeometry(.06,.07,2.5,8),steel,xx,1.3,zz,tank);
         add(new THREE.CylinderGeometry(1.24,1.3,1.7,12),new THREE.MeshStandardMaterial({color:0x51463f,roughness:.96}),0,3.06,0,tank);
@@ -958,12 +909,15 @@ export function createCityWorld(THREE) {
       }
     }
   }
+  defaultParent=world;
   // Una franja de edificios de Brooklyn a los laterales y DETRÁS; no tapan el río.
   for(const x of [-190,-160,-131,142,171,201])for(const z of [17,55]){
     const w=rand(17,25),d=rand(17,23),h=rand(24,52);
     const facade=fronts[Math.floor(random()*fronts.length)];
-    add(facadeBox(w,h,d),[facade,buildingRoof],x,groundY+h/2,z);
+    const lotGroup=new THREE.Group();lotGroup.name="Edificio lateral de respaldo";world.add(lotGroup);
+    add(facadeBox(w,h,d),[facade,buildingRoof],x,groundY+h/2,z,lotGroup);
     buildingCount++;registerBlocker(x,z,w,h,d,facade);
+    buildingSlots.push({group:lotGroup,x,z,w,h,d,type:buildingCount%3===0?"office":"historic"});
   }
   // One World Trade Center y rascacielos de Lower Manhattan al oeste (izquierda).
   function tradeCenter(x,z){
@@ -993,34 +947,22 @@ export function createCityWorld(THREE) {
   const windowCool=new THREE.MeshBasicMaterial({color:0xa7cee0,transparent:true,
     opacity:.37,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
   const litWindows=[];
-  // Vidrios retrasados en nichos con un marco oscuro visible y alféizar; todo
-  // sigue fijado al paramento de la fachada del inmueble correspondiente.
-  const windowRecess=new THREE.InstancedMesh(new THREE.BoxGeometry(1.36,1.64,.038),
-    new THREE.MeshStandardMaterial({color:0x161a20,roughness:.38,metalness:.15}),
-    authenticWindows.length);
-  const windowSills=new THREE.InstancedMesh(new THREE.BoxGeometry(1.50,.065,.17),
-    new THREE.MeshStandardMaterial({color:0x8b877b,roughness:.75}),
-    authenticWindows.length);
+  const windowsByLot=new Map();
+  for(const w of authenticWindows){if(!windowsByLot.has(w.group))windowsByLot.set(w.group,[]);windowsByLot.get(w.group).push(w);}
   const wi=new THREE.Object3D();
-  authenticWindows.forEach((w,i)=>{
-    wi.position.set(w.x,w.y,w.z-.034);wi.rotation.set(0,0,0);
-    wi.scale.set(1,1,1);wi.updateMatrix();windowRecess.setMatrixAt(i,wi.matrix);
-    wi.position.set(w.x,w.y-.78,w.z+.032);wi.updateMatrix();windowSills.setMatrixAt(i,wi.matrix);
-  });
-  windowRecess.instanceMatrix.needsUpdate=true;windowSills.instanceMatrix.needsUpdate=true;
-  windowRecess.frustumCulled=windowSills.frustumCulled=false;
-  world.add(windowRecess,windowSills);
-  for(let kind=0;kind<2;kind++){
-    const items=authenticWindows.filter(w=>w.kind===kind);
-    const lights=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.12,1.38),
-      kind?windowCool:windowAmber,items.length);
-    const dummy=new THREE.Object3D();
-    items.forEach((v,i)=>{
-      dummy.position.set(v.x,v.y,v.z);dummy.rotation.set(0,0,0);
-      dummy.scale.set(1,1,1);dummy.updateMatrix();lights.setMatrixAt(i,dummy.matrix);
-    });
-    lights.instanceMatrix.needsUpdate=true;lights.frustumCulled=false;world.add(lights);
-    litWindows.push(lights);
+  const recessMat=new THREE.MeshStandardMaterial({color:0x161a20,roughness:.38,metalness:.15});
+  const sillMat=new THREE.MeshStandardMaterial({color:0x8b877b,roughness:.75});
+  for(const [group,items] of windowsByLot){
+    const wr=new THREE.InstancedMesh(new THREE.BoxGeometry(1.36,1.64,.038),recessMat,items.length);
+    const ws=new THREE.InstancedMesh(new THREE.BoxGeometry(1.50,.065,.17),sillMat,items.length);
+    items.forEach((w,i)=>{wi.position.set(w.x,w.y,w.z-.034);wi.updateMatrix();wr.setMatrixAt(i,wi.matrix);wi.position.set(w.x,w.y-.78,w.z+.032);wi.updateMatrix();ws.setMatrixAt(i,wi.matrix);});
+    for(const m of [wr,ws]){m.instanceMatrix.needsUpdate=true;m.frustumCulled=true;m.computeBoundingSphere();group.add(m);}
+    for(let kind=0;kind<2;kind++){
+      const v=items.filter(w=>w.kind===kind);if(!v.length)continue;
+      const lights=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.12,1.38),kind?windowCool:windowAmber,v.length);
+      v.forEach((w,i)=>{wi.position.set(w.x,w.y,w.z);wi.updateMatrix();lights.setMatrixAt(i,wi.matrix);});
+      lights.instanceMatrix.needsUpdate=true;lights.frustumCulled=true;lights.computeBoundingSphere();group.add(lights);litWindows.push(lights);
+    }
   }
   const shoreReflection={};
   refreshShoreAtlas=()=>{
@@ -1100,7 +1042,7 @@ export function createCityWorld(THREE) {
     const paint=new THREE.Color(i%7===0||i%7===5?0xe0ad28:vehicleColors[i%vehicleColors.length]);body.setColorAt(i,paint);paintRoof.setColorAt(i,paint);
     const route=vehicleRoutes[i%vehicleRoutes.length];
     const reverse=i%3===0;
-    return {a:route.from,b:route.to,y:route.y,offset:reverse?-1.24:1.24,
+    return {a:route.from,b:route.to,y:route.y,offset:(reverse?-1:1)*(i%vehicleRoutes.length===3?3.65:1.50),
       phase:random(),speed:rand(5.6,10.2),reverse,routeIndex:i%vehicleRoutes.length};
   });
   // Equal speeds and evenly separated phases in each same-direction lane.
@@ -1236,9 +1178,9 @@ export function createCityWorld(THREE) {
   });
   coats.instanceColor.needsUpdate=true;
   for(const m of [coats,heads,hair,backpacks,legs,calves,arms,forearms,hands])m.instanceColor.needsUpdate=true;
-  const stats={buildings:buildingCount,vehicles:vehicleCount,pedestrians:pedestrianCount,roofLounge:true,customCarGlazing:true,detailedFerrys:true,river:true,bridge:true,water:'oleaje y reflejos de ribera + microondas + estelas de ferris',facades:fronts.length,boats:2,
-    place:'Brooklyn Bridge Park · Pier 1', bridgeSide:'right',waterReflections:'atlas de ribera + ferris + luces del puente; estela V dependiente del sentido',shoreReflection,clouds:'capa nocturna original 2K',parkTrees:treeCount,shops:shopCount,
-    accuracy:'interpretación geográfica artística',windows:authenticWindows.length,streetlights:streetPositions.length, facadePassesPerBuilding:2, pierPbr:2, animatedWheels:true,plantedGait:true,lodHysteresis:true,curvedCabin:true,actorContactShadows:true};
+  const stats={buildings:buildingCount,vehicles:vehicleCount,pedestrians:pedestrianCount,roofLounge:true,customCarGlazing:true,detailedFerrys:true,bridgeStayCount:infrastructure.stayCount,bridgeSuspenderCount:infrastructure.suspenderCount,ferryLength:infrastructure.ferryLength,river:true,bridge:true,water:'oleaje y reflejos de ribera + microondas + estelas de ferris',facades:fronts.length,boats:2,
+    place:'Brooklyn Bridge Park · Pier 1', bridgeSide:'right',waterReflections:'reflexión planar experimental por ojo, atlas de respaldo, estelas',shoreReflection,clouds:'capa nocturna original 2K',parkTrees:treeCount,shops:shopCount,
+    accuracy:'interpretación geográfica artística',windows:authenticWindows.length,streetlights:streetPositions.length, facadePassesPerBuilding:2, pierPbr:2, animatedWheels:true,plantedGait:true,lodHysteresis:true,curvedCabin:true,actorContactShadows:true,roofIrradiance:true,buildingNightVariants:0};
   // El índice lógico pertenece al actor; la GPU recibe solo instancias que pueden
   // contribuir a alguna de las cámaras activas. Colores conservados al compactar.
   const carShadowGeo=new THREE.PlaneGeometry(2.5,5.1);carShadowGeo.rotateX(-Math.PI/2);
@@ -1255,6 +1197,58 @@ export function createCityWorld(THREE) {
   const farPedDetail=new Set([hands,backpacks,hoods,hair,footShadow]);
   const lastCarLOD=new Int8Array(vehicleCount).fill(-1),lastPedLOD=new Int8Array(pedestrianCount).fill(-1);
   let detailLevel=0;
+  // Actual textured building meshes, instanced per 64-metre sector. The
+  // corresponding complete fallback group (including its old windows) is hidden.
+  stats.glbBuildings=0;
+  function reduceBuildingGeometry(source){
+    const pos=source.getAttribute('position'),uv=source.getAttribute('uv'),normal=source.getAttribute('normal'),idx=source.getIndex();
+    if(!pos||!uv||!normal||!idx)return source;
+    const table=new Map(),remap=new Uint32Array(pos.count),P=[],U=[],N=[],I=[];
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),u=uv.getX(i),v=uv.getY(i),nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i);
+      const key=[Math.round(x/.075),Math.round(y/.075),Math.round(z/.075),Math.floor(u*16),Math.floor(v*16),Math.round(nx),Math.round(ny),Math.round(nz)].join(',');
+      let k=table.get(key);if(k===undefined){k=P.length/3;table.set(key,k);P.push(x,y,z);U.push(u,v);N.push(nx,ny,nz);}remap[i]=k;
+    }
+    const seen=new Set();for(let i=0;i<idx.count;i+=3){const a=remap[idx.getX(i)],b=remap[idx.getX(i+1)],c=remap[idx.getX(i+2)];if(a===b||b===c||a===c)continue;const key=[a,b,c].sort((a,b)=>a-b).join(',');if(seen.has(key))continue;seen.add(key);I.push(a,b,c);}
+    if(I.length<12)return source;
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setIndex(I);g.computeBoundingBox();g.computeBoundingSphere();return g;
+  }
+  function installBuildings(type,source){
+    if(type!=='historic'&&type!=='office')return;
+    source.updateMatrixWorld(true);let mesh=null;source.traverse(o=>{if(!mesh&&o.isMesh&&!o.isSkinnedMesh)mesh=o;});
+    if(!mesh)throw Error('GLB de edificio sin malla');
+    const geo=mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);geo.computeBoundingBox();
+    const size=geo.boundingBox.getSize(new THREE.Vector3()),center=geo.boundingBox.getCenter(new THREE.Vector3());
+    if(![size.x,size.y,size.z].every(n=>Number.isFinite(n)&&n>.001))throw Error('Dimensiones de edificio inválidas');
+    geo.translate(-center.x,-geo.boundingBox.min.y,-center.z);geo.computeBoundingSphere();
+    const mat=mesh.material,lowGeo=reduceBuildingGeometry(geo);const cells=new Map(),dummy=new THREE.Object3D();
+    const variants=[mat];
+    if(mat?.emissiveMap&&typeof mat.clone==='function'){
+      const modelName=type==='historic'?'historico':'oficina';
+      for(let i=0;i<3;i++){
+        const next=mat.clone();
+        // GLTFLoader images are not flipped; keep the same UV convention.
+        const emission=texLoader.load(new URL('modelos/edificios/'+modelName+'-emision-52-'+i+'.webp',import.meta.url).href,tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=false;tex.needsUpdate=true;next.emissiveMap=tex;next.needsUpdate=true;},undefined,()=>console.warn('Se conserva la emisión original del edificio'));
+        variants.push(next);
+      }
+      stats.buildingNightVariants=(stats.buildingNightVariants||0)+variants.length;
+    }
+    for(const lot of buildingSlots.filter(a=>a.type===type&&!a.installed)){
+      const detail=Math.hypot(lot.x,lot.z)<245?'alto':'medio';const key=detail+':'+Math.floor(lot.x/64)+','+Math.floor(lot.z/64);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(lot);
+    }
+    for(const [key,lots] of cells){
+      const cell=key.split(':')[1].split(',').map(Number);const variant=((cell[0]*37+cell[1]*53)%variants.length+variants.length)%variants.length;
+      const batch=new THREE.InstancedMesh(key.startsWith('alto:')?geo:lowGeo,variants[variant],lots.length);batch.name='Edificios GLB '+type+' · '+key;
+      lots.forEach((lot,i)=>{dummy.position.set(lot.x,groundY,lot.z);dummy.rotation.set(0,0,0);dummy.scale.set(lot.w/size.x,lot.h/size.y,lot.d/size.z);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);});
+      batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.frustumCulled=true;world.add(batch);
+      for(const lot of lots){lot.group.visible=false;lot.installed=true;stats.glbBuildings++;}
+    }
+    // The old solid box can overestimate occlusion of an articulated building.
+    // Use only the conservative inner volume for the imported buildings.
+    // GPU depth testing remains authoritative for the imported building geometry.
+    for(let i=occluders.length-1;i>=0;i--){const b=occluders[i];const l=buildingSlots.find(l=>l.installed&&Math.abs((b[0]+b[3])/2-l.x)<.1&&Math.abs((b[2]+b[5])/2-l.z)<.1);if(l){b[0]=l.x-l.w*.30;b[3]=l.x+l.w*.30;b[2]=l.z-l.d*.30;b[5]=l.z+l.d*.30;b[1]=groundY+.8;b[4]=groundY+l.h*.70;}}
+    stats.opaqueBlockers=occluders.length;
+  }
   let urbanAssets=null;
   const setUrbanAssets=assets=>{urbanAssets=assets;};
   const scratchColor=new THREE.Color();
@@ -1288,9 +1282,9 @@ export function createCityWorld(THREE) {
     waterUniforms.uTime.value=sec;
     for(let j=0;j<boats.length;j++){
       const drift=wrap(sec*(j?1.5:-1.65)+j*136+250,430)-215;
-      boats[j].position.set(drift,groundY+.13+.022*Math.sin(sec*1.4+j),j?-165:-108);
-      boats[j].rotation.y=j?0:Math.PI;
-      boats[j].visible=level(drift,groundY+3.5,j?-165:-108,22,160,350)>=0;
+      boats[j].position.set(drift,groundY+.18+.055*Math.sin(sec*.94+j),j?-150:-116);
+      boats[j].rotation.y=j?0:Math.PI;boats[j].rotation.x=.008*Math.sin(sec*.83+j);boats[j].rotation.z=.006*Math.sin(sec*.71+j);
+      boats[j].visible=level(drift,groundY+3.5,j?-150:-116,26,160,350)>=0;
       if(j)waterUniforms.uFerryB.value=drift;
       else waterUniforms.uFerryA.value=drift;
     }
@@ -1311,7 +1305,7 @@ export function createCityWorld(THREE) {
       if(lod<0){if(lod===-2)stats.occludedCars++;continue;}
       stats.visibleCars++;if(lod===0)stats.detailedCars++;
       const variant=i%9,suv=variant===2||variant===6,van=variant===5;
-      carActors.push({id:i,v,x,z,rot,py,lod,suv,van,distance:distance(x,py,z),eligible:!suv&&!van&&i%7!==0&&i%7!==5});
+      carActors.push({id:i,v,x,z,rot,py,lod,suv,van,distance:distance(x,py,z),eligible:true});
     }
     for(let i=0;i<pedestrianCount;i++){
       const p=pedestrians[i],dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],len=Math.hypot(dx,dz);
@@ -1326,7 +1320,7 @@ export function createCityWorld(THREE) {
     for(const actor of carActors){
       const {id:i,v,x,z,rot,py,lod,suv,van}=actor;detailLevel=lod;
       // Preserve shadow and lights when replacing a complete actor.
-      if(!suv&&!van&&i%7!==0&&i%7!==5&&urbanAssets?.show('car',i,detailLevel,x,v.y,z,rot,sec,v.speed)){
+      if(urbanAssets?.show('car',i,detailLevel,x,v.y,z,rot,sec,v.speed)){
         stats.glbCars++;
         placeInstance(carShadow,i,x,v.y+.016,z,rot);
         const si=Math.sin(rot),co=Math.cos(rot);
@@ -1465,7 +1459,7 @@ export function createCityWorld(THREE) {
       if(child.isGroup){batchStaticBoxes(child);continue;}
       if(!child.isMesh||child.isInstancedMesh||child.isSkinnedMesh||child.geometry?.type!=='BoxGeometry')continue;
       const m=child.material;
-      if(!m||Array.isArray(m)||m.transparent||m.depthWrite===false||child.renderOrder!==0)continue;
+      if(!m||Array.isArray(m)||m===roadMatPhoto||m===roadMatLong||m===grassMat||m.transparent||m.depthWrite===false||child.renderOrder!==0)continue;
       const dims=child.geometry.parameters;
       if(Math.max(dims.width,dims.height,dims.depth)>72)continue;
       const cell=Math.floor(child.position.x/64)+','+Math.floor(child.position.z/64);
@@ -1529,5 +1523,5 @@ export function createCityWorld(THREE) {
   stats.sectorizedSources=sectorStats.source;stats.sectorBatches=sectorStats.batches;stats.sectorSize=64;stats.opaqueBlockers=occluders.length;
   stats.drawCallSaving=batchStats.merged;
   stats.staticBatches=batchStats.batches;
-  return {group:world,update,stats,setUrbanAssets};
+  return {group:world,update,stats,setUrbanAssets,installBuildings,river,waterUniforms,waterY:groundY+.075};
 }

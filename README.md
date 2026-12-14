@@ -1,49 +1,47 @@
-# Terraza NY 4.9 · Podcast VR
+# Terraza NY 5.3 · Podcast VR — Fotorrealismo integral
 
-Paquete completo, con raíz limpia y ambiente Brooklyn 3D por defecto. El acceso permanente ya no cambia con la versión.
+La base inmediata es la 5.2, que deriva de la 5.1, que conserva los cinco modelos GLB aportados por el usuario y la infraestructura reconstruida. La 5.2 mejora la iluminación nocturna, los reflejos de materiales, el cielo y el agua. La última versión confirmada en Quest por el usuario es la 4.9. Se incluyen siete GLB locales (cinco recursos y dos LOD humanos); no se necesita descargar los modelos desde sus bibliotecas.
 
-## Publicación
+## Cambios de la 5.3
 
-1. Guarda una copia de seguridad del repositorio `terraza-ny` y de tus grabaciones.
-2. Sustituye **el contenido publicado completo**, eliminando los archivos antiguos que no están en este paquete. Conserva la configuración de GitHub y la carpeta oculta `.git` si trabajas con Git local. No mezcles las versiones ni subas el ZIP sin descomprimir.
-3. Sube los cuatro archivos de raíz y las cinco carpetas manteniendo su estructura. Publica en la misma rama/carpeta de GitHub Pages que utilizabas antes.
-4. Abre https://lityrmail-arch.github.io/terraza-ny/ (o `index.html?revision=490`). Pulsa **Preparar estudio**, después entra en VR o crea una sala.
+- 16 mapas WebP nuevos (512² o 1024²) para hormigón, madera, acero, cubierta antideslizante, césped y corteza. Color en sRGB; normal y rugosidad en espacio lineal. Procedurales, no fotografías ni fotogrametría. Se reutilizan texturas entre materiales compatibles.
+- Asfalto menos brillante, escala de normales y rugosidad ajustada; hormigón y madera con relieve, granito en cornisas, tablero del puente con textura, placas y pernos instanciados.
+- Ferris con material de cubierta, casco pintado, ventanas de extremo con huecos verdaderos, defensas y cornamusas. Se mantienen las rutas, cascos y dimensiones.
+- Agua con perturbación de reflejo dependiente de Fresnel y estelas con variación de fase, cielo con brillo urbano orientado hacia Manhattan. Se mantienen reflejos planares experimentales y atlas de respaldo.
+- Árboles con corteza, césped con relieve y copas de tres planos de recorte alfa; no son árboles volumétricos escaneados. Nogal del estudio con relieve sutil.
+- Los siete GLB de la 5.2 se mantienen byte por byte; filtrado anisotrópico de sus texturas en el cargador. Los dos edificios adaptados conservan los bloques binarios originales verificados contra los archivos nuevamente aportados. No se añaden modelos externos.
+- No se cambian controles, rutas, grabación, salas ni el entorno alternativo A. Se conservan dependencias CDN y presupuestos de actores. Los cambios pueden tener coste adicional de memoria y GPU; no se han medido en Quest.
 
-## Organización
+## Publicación (GitHub Pages)
 
-- `index.html`: entrada permanente del podcast, incluida la realización y el público VR mediante parámetros de URL.
-- `404.html`: recuperación y redirecciones de direcciones antiguas de GitHub Pages. Preserva la consulta (sala, modo) y el hash cuando procede.
-- `manifest.webmanifest`: configuración PWA e iconos.
-- `app/`: motor del podcast y visibilidad compartida.
-- `ambientes/brooklyn/`: ciudad 3D, catálogo de recursos, imágenes por tipo y directorios de modelos de coches y personas.
-- `ambientes/panoramico/`: panorama original de respaldo A y su escena.
-- `recursos/`: iconos y materiales del estudio compartidos.
-- `herramientas/`: recuperación, modo seguro, diagnóstico y pruebas; scripts de desarrollo separados.
-- `docs/`: licencias, informe actual, historial de documentación y sumas SHA-256.
+1. Guarda una copia de tu 4.9. Extrae el ZIP. No subas el ZIP como archivo ni crees otra carpeta envolvente.
+2. Sube desde la raíz del repositorio conservando las subcarpetas. Primero `ambientes/` (divídela por `brooklyn/imagenes/`, `brooklyn/modelos/`, archivos JS y `panoramico/`; conserva las rutas). Después `app/`, `recursos/`, `herramientas/`, `docs/` y finalmente los cuatro archivos de raíz. No superes los 100 archivos por subida web ni 25 MiB por archivo. Si usas GitHub Desktop puedes hacerlo en un solo commit. Verifica que la rama y `/(root)` de Pages sean correctos.
+3. Abre https://lityrmail-arch.github.io/terraza-ny/?revision=530 y comprueba la versión 5.3. Pulsa Preparar estudio; consulta Diagnóstico y recuperación. Espera a que terminen las cargas de GLB antes de pulsar Entrar en VR. Si un GLB falta, el diagnóstico indica la incidencia; no confundas los modelos de respaldo con los nuevos.
+4. Comprueba que Coche, Persona, Maya, los dos LOD y ambos Edificios indiquen «disponible (incluido en aplicación)». El contador de edificios GLB debe alcanzar 120; coches y peatones varían según la mirada. La geometría base se mantiene como protección de errores. La opción A sigue disponible.
 
-Solo existe una entrada al estudio. No hay copias antiguas del motor ni páginas `entrada-...` y `recuperar-...` repetidas. Las direcciones antiguas se redirigen mediante el 404 personalizado cuando el alojamiento lo sirve. No es una redirección HTTP del servidor; requiere JavaScript. Para acceso directo a recuperación: `herramientas/recuperar.html`.
+## Raíz limpia
 
-## Modelos 3D y visibilidad
+`index.html`, `404.html`, `manifest.webmanifest`, `README.md`; carpetas `app/`, `ambientes/`, `recursos/`, `herramientas/`, `docs/`. Brooklyn tiene imágenes clasificadas y `modelos/coches/`, `modelos/personas/`, `modelos/edificios/`. La opción A está separada en `ambientes/panoramico/`. No se introducen entradas o recuperaciones numeradas. La entrada permanente conserva parámetros de sala y modo.
 
-Conserva la visibilidad por sectores, ambos ojos, cámara de grabación, oclusión y LOD. Los modelos opcionales GLB ahora se asignan por cercanía y visibilidad, con un máximo de ocho instancias reutilizables por categoría y margen de estabilidad. Los turismos elegibles y peatones cercanos compiten por esos recursos. Los modelos lejanos o ausentes mantienen el respaldo geométrico. El cargador valida GLB 2.0 autocontenido y vuelve a probar la fuente remota si el archivo local falla incluso al interpretar sus datos.
+## Recursos y motor
 
-Los binarios externos no están incluidos: las dos descargas fallaron por resolución DNS. Si se obtienen desde sus páginas de origen, las rutas locales son `ambientes/brooklyn/modelos/coches/sedan.glb` y `ambientes/brooklyn/modelos/personas/sam.glb`. No hace falta incorporarlos para usar la escena base. El navegador intenta cargar estos recursos localmente y luego desde las fuentes remotas. Su aspecto, orientación y animación siguen sin verificarse en WebGL real.
+- 28 actores de tráfico usan el sedán GLB original, con materiales y variantes de pintura de su atlas de color. Se conservan luces y trayectorias. El sedán es una malla estática: sus ruedas no tienen un rig separado.
+- 32 actores peatonales alternan Sam y Maya. Los originales se conservan; las versiones de distancia derivan de su malla, UV, pesos y animación `Walk_Relaxed`, con 26.297 y 29.112 triángulos. Se reservan cuatro puestos de geometría completa para actores próximos visibles; los demás usan sus LOD. Las animaciones y texturas son propias de los GLB aportados, no un recorte 2D.
+- Dos edificios de malla texturizada se instancian en 120 lotes. Se adaptan a los tamaños y se añaden mapas de emisión nocturna derivados de las UV y el color de sus fachadas. Los edificios distantes usan geometría reducida y materiales compartidos. Los hitos específicos (One World Trade Center y Woolworth) siguen siendo interpretaciones procedurales. La distribución es artística, no un levantamiento GIS.
+- Puente: dos torres con huecos góticos extruidos, arquivoltas, granito con mapas 2K de color, normal y rugosidad, cuatro cables principales, 176 tirantes, 296 suspensores, celosías, paseo central y dos carriles (escena comprimida). Calles: mosaico del asfalto original, marcas desgastadas, bordillos, cruces y drenajes; las superficies se separan en las intersecciones. Ferris: dos catamaranes de 24,7 m de plataforma, cascos curvos cerrados, interiores, luces y estelas coherentes. Las rutas de navegación evitan las pilas. Son recursos modelados originales, no escaneos ni reproducciones métricas exactas.
+- Agua: nuevo pase experimental de reflexión planar de la escena, por cámara/ojo, en un destino de resolución limitada; normales animadas, Fresnel y estelas en V. El atlas anterior permanece como respaldo. Puede fallar o reducir rendimiento en Quest; no se presenta como trazado de rayos ni reflejo perfecto.
+- Visibilidad: sectores, frustum de ambos ojos y de la cámara de grabación; oclusión conservadora de actores mediante el volumen interior de los edificios; geometría de distancia. No se cargan ni descargan texturas cada vez que se mueve la cabeza.
+- Se conserva el motor de podcast, salas, grabación, espectadores y recuperación de 4.9. Importación GLB manual opcional: Diagnóstico y recuperación; si eliges guardar un modelo, persiste en este navegador. Se prioriza una copia guardada explícitamente por el usuario. Si se desea restaurar los modelos de serie, borra esa copia y recarga.
 
-## Pruebas y limitaciones
+## Iluminación y materiales 5.2
 
-Consulta `docs/CONTROL-DE-CALIDAD-4.9.md` y `docs/CONTROL-DE-CALIDAD-4.8.md` y `docs/ASSETS-Y-LICENCIAS.md`. Los documentos del historial conservan las rutas y las afirmaciones de sus versiones originales, no son instrucciones de instalación actuales. El navegador de ensayo bloqueó la navegación local; no se validó el renderizado gráfico, FPS, grabación o WebRTC extremo a extremo en Quest 3. La escena no se presenta como fotorrealismo equivalente a Virtual Desktop.
+- Seis mapas de emisión de 2048 × 2048 derivados de los mapas nocturnos de ambos GLB. Cuatro patrones por tipo, incluyendo el original, asignados por sector sin multiplicar las instancias. No se incorporan edificios externos nuevos.
+- Irradiancia lineal de 1024 × 1024 calculada para la azotea desde las tiras perimetrales y luminarias de la pérgola; el pavimento y la madera reutilizan materiales originales. Se añaden iluminación local, destellos de farolas más pequeños y una luna de tamaño angular aproximado. No son escaneos nuevos ni una simulación completa de iluminación global.
+- Sonda de reflexión cúbica experimental: seis caras de 128 píxeles capturadas una vez desde el estudio, después de cargar los GLB, fuera de VR. El río y el mobiliario del estudio se ocultan temporalmente durante esa captura. La sonda solo se usa para iluminar/reflejar materiales en B, no como fondo visible. Si falla o todavía no se ha capturado, se mantiene la textura de ambiente anterior. La grabación por un segundo contexto WebGL conserva esa textura anterior. Antes de entrar, consulta en Diagnóstico si indica «Sonda de materiales: capturada». No se ha podido ejecutar esa captura con Three.js real aquí.
+- El reflejo planar del agua se atenúa en ángulo vertical y en bordes del mapa. En XR se limita a una actualización de ojo por fotograma, manteniendo buffers independientes y espaciando la frecuencia si bajan los FPS estimados. No se garantiza un aumento de FPS sin medición en el visor.
 
-## Importación local de modelos (4.8)
+## Captura y pruebas
 
-En **Preparar estudio → Diagnóstico y recuperación → Importar modelos GLB locales** puedes elegir un archivo GLB autocontenido para un coche y otro para una persona con animación de marcha. Elige la dirección frontal del coche o persona (+Z, -Z, +X, -X); la longitud del coche se escala según ese eje. La dirección supuesta es +Z. Usa glTF 2.0 sin Draco/KTX2 ni dependencias externas (no se incluyen decodificadores adicionales). Por defecto se utiliza solo en esta sesión, sin subir el archivo a GitHub o a otro servidor. Si marcas «Recordar los modelos», se guarda en IndexedDB y se intenta restaurar antes de las descargas en futuras sesiones del mismo navegador y dirección. Puedes borrar esa copia desde el mismo menú; el modelo actual permanece hasta recargar. La orientación frontal se elige antes de importar. El navegador puede eliminar datos almacenados o rechazar el guardado por falta de espacio. Si quieres que todos los participantes utilicen los modelos, publica los archivos en las carpetas de modelos descritas arriba, previa verificación de sus licencias.
+Fuera de VR, después de terminar las cargas, utiliza Diagnóstico y recuperación → Guardar captura real del escenario (PNG). Durante VR, utiliza la captura nativa de Quest. La verificación visual de esta versión completa y la medición de FPS requieren la ejecución WebGL/WebXR real. Las pruebas realizadas están detalladas en `docs/CONTROL-DE-CALIDAD-5.3.md`. No se afirma equivalencia visual con Virtual Desktop.
 
-El agua usa un atlas de 2048 × 512 con las formas y las texturas de color y emisión de las fachadas, ventanas y farolas; incluye las secciones de las dos torres emblemáticas. El atlas se reconstruye después de que se decodifiquen las texturas. Los rayos reflejados de cada ojo se aproximan sobre la ribera y las líneas de iluminación del puente. Las estelas en V nacen por detrás de los dos ferris según su sentido de navegación. El término Fresnel utiliza un coeficiente F0 de 0,0204. No es una reflexión planar exacta ni trazado de rayos. El shader se ha compilado y enlazado en Mesa de escritorio sin los dos fragmentos de salida propios de Three.js; su apariencia final en WebXR no está validada.
-
-La imagen de iluminación ambiental se conserva como fuente común para el motor y la grabación, evitando compartir un destino de render de una GPU con otro contexto WebGL.
-
-## Captura real de la escena (4.8)
-
-Fuera de VR, después de **Preparar estudio**, abre **Diagnóstico y recuperación → Guardar captura real del escenario (PNG)**. Puedes girar la vista arrastrando sobre el lienzo antes de capturar. Se guarda el fotograma que realmente ha dibujado el motor a su resolución de escritorio, sin el menú HTML; no es una recreación generada. Durante una sesión inmersiva utiliza la captura nativa del visor. Si el motor o la ciudad fallan, el botón no debe fingir una captura válida. La codificación PNG se ha probado en Canvas 2D real y el contrato se ha probado con un lienzo simulado, pero no el fotograma WebGL de la aplicación.
-
-## Arranque protegido (4.9)
-Si se muestra «Failed to fetch dynamically imported module», verifica que `app/main.js`, `app/visibilidad.js` y `app/captura.js` estén publicados en la carpeta `app/` del repositorio (no dentro de otra carpeta ZIP). El inicio ahora verifica las respuestas HTTP y MIME de los módulos del ambiente seleccionado y prueba tres proveedores de Three.js r160. Los modelos GLB opcionales aún dependen de su propia conexión externa. Si el motor falla después de iniciar, recarga antes de reintentar. La entrada segura continúa disponible.
+Three.js r160 y sus cargadores continúan siendo dependencias CDN. Los siete archivos GLB y sus texturas embebidas sí están incluidos localmente. No se han usado recursos de Google Maps ni de Virtual Desktop. Consulta las procedencias en `docs/ASSETS-Y-LICENCIAS.md`.

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1119"><meta name="description" content="Estudio de podcast inmersivo en una terraza de Nueva York.">
-<title>Terraza NY · Podcast VR 4.9</title>
+<title>Terraza NY · Podcast VR 5.3</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="recursos/iconos/icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#0b1119;--surface:#141d29;--line:#ffffff19;--ink:#f5f5f1;--muted:#abb8c8;--gold:#e4bc88;--accent:#f1d2a1;--teal:#a9dfc0;--danger:#ec7d82}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{overflow:hidden;background-image:linear-gradient(90deg,#08101cd9 0%,#08101c36 56%,#08101c60 100%),url('ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=490');background-position:center;background-size:cover}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{overflow:hidden;background-image:linear-gradient(90deg,#08101cd9 0%,#08101c36 56%,#08101c60 100%),url('ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=530');background-position:center;background-size:cover}
 canvas{display:block}body>canvas{position:fixed;inset:0;z-index:0;min-width:100%;min-height:100%}
 body:before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#07101b40 0%,transparent 35%,#07101b44 100%);z-index:1;pointer-events:none}
 [hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.047em;line-height:1.1;font-weight:670}h2{font-size:15px;font-weight:700}p{color:var(--muted)}.eyebrow{color:var(--gold);font-size:11px;font-weight:750;letter-spacing:.16em}.quiet{font-size:12px;color:var(--muted)}.flow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.stack{display:grid;gap:12px}
@@ -32,18 +32,18 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
 <div id="brand" aria-hidden="true"><b>TERRAZA NY</b><span>ESTUDIO INMERSIVO · BROOKLYN / NYC</span></div>
 <button id="panelToggle" aria-controls="panel" aria-expanded="true">Ocultar panel</button>
 <main id="panel">
-<header><span class="eyebrow">PODCAST VR / VERSIÓN 4.9 · BROOKLYN BRIDGE</span><h1 id="appTitle">Tu terraza frente a Manhattan.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
+<header><span class="eyebrow">PODCAST VR / VERSIÓN 5.3 · BROOKLYN BRIDGE</span><h1 id="appTitle">Tu terraza frente a Manhattan.</h1><p id="intro">Dos personas, una conversación. Todo listo para grabar desde una terraza nocturna.</p></header>
 <section id="lobby"><div class="secTitle"><span class="num">01</span> Sala de conversación</div><div class="flow"><button id="btnCrear" class="primary" disabled>Crear sala</button><input id="inpCodigo" maxlength="8" placeholder="CÓDIGO" aria-label="Código de sala"><button id="btnUnir" disabled>Unirme</button></div></section>
 <div id="codigo" hidden></div>
 <div id="invitar" hidden><p class="quiet">Comparte el acceso con tu invitado:</p><div class="stack"><input id="enlace" readonly aria-label="Enlace de invitación"><div class="pills"><button id="btnCopiar">Copiar enlace</button><button id="btnCompartir">Compartir</button></div></div></div><div id="viewerInvite" hidden><p class="quiet">Enlace de público VR (solo escuchar y mirar):</p><input id="viewerLink" readonly style="width:100%;min-width:0;text-transform:none" aria-label="Acceso de espectadores"><button id="viewerCopy" class="soft" type="button">Copiar acceso del público</button></div>
 <section class="worldPicker"><label for="worldModeSelect">Ambientación</label><select id="worldModeSelect"><option value="hybrid">A · Fondo multicapa (comparación)</option><option value="city3d" selected>B · East River nocturno · Brooklyn en 3D</option></select><p id="worldState" aria-live="polite">Brooklyn Bridge Park · ambiente B seleccionado.</p><small>Inspirado en un lugar real: 1 Hotel Brooklyn Bridge, Pier 1. Brooklyn al frente, East River y Lower Manhattan al fondo, el puente a la derecha. A sigue como alternativa.</small></section>
 <div id="panoEstado" class="status" role="status" aria-live="polite">Ambiente B: modelo 3D del East River y Manhattan. El paisaje 4K pertenece a la opción A.</div><div id="estado" class="status" role="status" aria-live="polite">Página cargada. Pulsa «1 · Preparar estudio» para activar los gráficos.</div>
-<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="herramientas/solo-seguro.html?revision=490">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
+<section class="soloStart"><div class="secTitle"><span class="num">02</span> Entrar y probar</div><button id="viewerConnect" class="primary wide" hidden>Conectar al directo · sin micrófono</button><button id="btnPreparar" class="primary wide">1 · Preparar estudio</button><button id="btnActivarMicro" disabled>Activar micrófono (para grabar)</button><button id="btnPrueba" class="primary wide" disabled>2 · Entrar solo en VR</button><a class="rescueLink" id="safeVRLink" href="herramientas/solo-seguro.html?revision=530">◉ Entrada VR segura · sin motor externo</a><p class="viewTip">Prepara el estudio una sola vez. Después entra en VR. Para grabar, activa el micrófono antes.</p></section>
 <section id="participantControls"><div class="secTitle"><span class="num">03</span> Podcast y grabación</div><div id="vrslot"></div><button id="handsVR" class="soft">Entrar con manos (experimental)</button><a id="directorLink" hidden target="_blank" rel="noopener">Abrir realización en ordenador</a><button id="directorConnect" hidden>Conectar realización (sin micrófono)</button><div id="recordStatus" role="status">Sin grabación</div><div id="sala"><div class="flow" id="participantAudio"><button id="btnInicio" class="primary" disabled>● Iniciar audio</button><button id="btnFin" class="rec" disabled>■ Detener y guardar</button></div><div id="descargas"></div></div></section>
 <details id="videoOptions"><summary>Cámaras y vídeo</summary><div class="flow"><select id="cameraSelect" aria-label="Cámara"><option value="0">Plano general</option><option value="1">Anfitrión</option><option value="2">Invitado</option><option value="3">Subjetiva</option><option value="4">Automática · voz</option></select><span id="shotStatus"></span><select id="videoQuality" aria-label="Resolución de vídeo"><option value="720">720p</option><option value="1080">1080p</option></select><button id="videoStart">Grabar vídeo</button><button id="videoStop" disabled>Detener vídeo</button></div><label><input id="autoVideo" type="checkbox"> Grabar vídeo también al pulsar REC</label></details>
 <details><summary>Controles de Quest</summary><p>A (mando derecho) · iniciar/detener audio. X (mando izquierdo) · abrir menú. Gatillo · seleccionar objetos. El menú VR aparece a la derecha.</p><div class="flow"><button id="moodAtardecer" hidden>Atardecer</button><button id="moodNoche" class="soft">Noche</button><button id="panoIzq" hidden>↺</button><button id="panoDer" hidden>↻</button></div></details>
-<details><summary>Calidad del paisaje</summary><p>B utiliza edificios, agua y puente en 3D; el panorama 4096 × 2048 es exclusivamente para el entorno alternativo A. No se han reescalado fotografías.</p><div class="pills"><button id="qualitySafe">Seleccionar A · respaldo</button><button id="qualityHigh" hidden disabled>4K · alternativa A</button></div><p><a href="ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=490" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
-<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="modelInfo" aria-live="polite">Modelos texturizados: pendientes de preparar.</p><p id="diagInfo">Motor aún sin preparar.</p><button id="capturePNG" disabled>Guardar captura real del escenario (PNG)</button><p id="captureStatus" role="status" aria-live="polite">Disponible fuera de VR tras preparar el estudio. Arrastra sobre la escena para elegir el encuadre; el PNG no incluye el menú HTML.</p><details><summary>Importar modelos GLB locales (opcional)</summary><p>Prepara el estudio primero. Elige un coche o una persona con animación de marcha. Indica si el frontal del modelo apunta a +Z, -Z, +X o -X. Los archivos no se envían a ningún servidor. Puedes conservarlos en este navegador para futuras sesiones. Máximo 95 MiB por modelo.</p><label><input id="rememberModels" type="checkbox"> Recordar los modelos importados en este navegador</label><p>Dirección frontal del modelo (cambia antes de importarlo).</p><label>Coche <select id="carFront"><option>+Z</option><option>-Z</option><option>+X</option><option>-X</option></select> <input id="importCar" type="file" accept=".glb,model/gltf-binary" disabled></label><label>Persona <select id="personFront"><option>+Z</option><option>-Z</option><option>+X</option><option>-X</option></select> <input id="importPerson" type="file" accept=".glb,model/gltf-binary" disabled></label><div class="pills"><button id="forgetCar" disabled>Borrar coche guardado</button><button id="forgetPerson" disabled>Borrar persona guardada</button></div><p id="importModelState" role="status" aria-live="polite">Esperando al motor de ciudad.</p></details><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="herramientas/diagnostico.html?revision=490">Comprobar compatibilidad WebXR</a> · <a href="herramientas/recuperar.html">Recuperar acceso</a></p></details>
+<details><summary>Calidad del paisaje</summary><p>B utiliza edificios, agua y puente en 3D; el panorama 4096 × 2048 es exclusivamente para el entorno alternativo A. No se han reescalado fotografías.</p><div class="pills"><button id="qualitySafe">Seleccionar A · respaldo</button><button id="qualityHigh" hidden disabled>4K · alternativa A</button></div><p><a href="ambientes/panoramico/imagenes/ciudad-4k-nativa.webp?revision=530" target="_blank" rel="noopener">Ver fondo 4K original</a></p></details>
+<details id="tecnica"><summary>Diagnóstico y recuperación</summary><p id="modelInfo" aria-live="polite">Modelos texturizados: pendientes de preparar.</p><p id="diagInfo">Motor aún sin preparar.</p><button id="capturePNG" disabled>Guardar captura real del escenario (PNG)</button><p id="captureStatus" role="status" aria-live="polite">Disponible fuera de VR tras preparar el estudio. Arrastra sobre la escena para elegir el encuadre; el PNG no incluye el menú HTML.</p><details><summary>Importar modelos GLB locales (opcional)</summary><p>Prepara el estudio primero. Elige un coche o una persona con animación de marcha. Indica si el frontal del modelo apunta a +Z, -Z, +X o -X. Los archivos no se envían a ningún servidor. Puedes conservarlos en este navegador para futuras sesiones. Máximo 95 MiB por modelo.</p><label><input id="rememberModels" type="checkbox"> Recordar los modelos importados en este navegador</label><p>Dirección frontal del modelo (cambia antes de importarlo).</p><label>Coche <select id="carFront"><option>+Z</option><option>-Z</option><option>+X</option><option>-X</option></select> <input id="importCar" type="file" accept=".glb,model/gltf-binary" disabled></label><label>Persona <select id="personFront"><option>+Z</option><option>-Z</option><option>+X</option><option>-X</option></select> <input id="importPerson" type="file" accept=".glb,model/gltf-binary" disabled></label><div class="pills"><button id="forgetCar" disabled>Borrar coche guardado</button><button id="forgetPerson" disabled>Borrar persona guardada</button></div><p id="importModelState" role="status" aria-live="polite">Esperando al motor de ciudad.</p></details><button id="btnResetCache">Actualizar y limpiar caché</button><p>Si no se inicia, utiliza «Entrada VR segura» y comparte el mensaje de error.</p><p><a href="herramientas/diagnostico.html?revision=530">Comprobar compatibilidad WebXR</a> · <a href="herramientas/recuperar.html">Recuperar acceso</a></p></details>
 <details><summary>Ver imagen 4K del modo A</summary><img src="ambientes/panoramico/imagenes/ciudad-4k-nativa.webp" loading="lazy" alt="Panorama renderizado para la alternativa A, no el escenario 3D B"></details>
 </main>
 <script>
@@ -86,8 +86,8 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
     }catch(err){console.warn('Limpieza de caché:',err);}
   }
   // BEGIN STARTUP CHECKS (also exercised by test-arranque.mjs)
-  const coreFiles=['app/main.js','app/visibilidad.js','app/captura.js'];
-  const cityFiles=['ambientes/brooklyn/ciudad.js','ambientes/brooklyn/recursos.js','ambientes/brooklyn/reflejos.js'];
+  const coreFiles=['app/main.js','app/visibilidad.js','app/captura.js','app/iluminacion.js'];
+  const cityFiles=['ambientes/brooklyn/ciudad.js','ambientes/brooklyn/recursos.js','ambientes/brooklyn/reflejos.js','ambientes/brooklyn/modelos.js','ambientes/brooklyn/almacen-modelos.js','ambientes/brooklyn/agua-reflejo.js','ambientes/brooklyn/infraestructura.js'];
   const hybridFiles=['ambientes/panoramico/escena.js'];
   const threeURLs=[
     'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
@@ -96,7 +96,7 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
   ];
   function timed(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' (tiempo agotado)')),ms);})]).finally(()=>clearTimeout(timer));}
   async function verifyFile(path,fetcher=fetch,base=new URL('./',location.href)){
-    const url=new URL(path,base);url.searchParams.set('v','490');
+    const url=new URL(path,base);url.searchParams.set('v','530');
     const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
     try{
       const r=await fetcher(url.href,{cache:'no-store',signal:controller.signal});
@@ -129,7 +129,7 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
   }
   // END STARTUP CHECKS
   const cleanupPromise=clearOldWorkers();
-  function restartClean(){const u=new URL(location.href);u.searchParams.set('revision','490');u.searchParams.set('reload',String(Date.now()));u.searchParams.set('swreset','1');location.replace(u.href);}
+  function restartClean(){const u=new URL(location.href);u.searchParams.set('revision','530');u.searchParams.set('reload',String(Date.now()));u.searchParams.set('swreset','1');location.replace(u.href);}
   let needsReload=false;
   // Primera pulsación: carga gráficos. Segundo botón: solicita VR directamente desde el gesto.
   prepare.addEventListener('click',async()=>{
@@ -148,18 +148,18 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
       $('diagInfo').textContent='Archivos JavaScript comprobados. Three.js r160: '+host+'.';
       report('Inicializando el estudio…');
       needsReload=true; // A failed module import cannot be reliably retried in the same document.
-      await import('./app/main.js?v=490');
-      if(!window.__terrazaMainReady||window.__terrazaBuild!=='4.9')throw new Error('Motor incompleto o de una versión antigua. Actualiza todos los archivos y recarga.');
+      await import('./app/main.js?v=530');
+      if(!window.__terrazaMainReady||window.__terrazaBuild!=='5.3')throw new Error('Motor incompleto o de una versión antigua. Actualiza todos los archivos y recarga.');
       loaded=true;
       prepare.textContent='✓ Estudio preparado';
       prepare.classList.remove('primary');prepare.classList.add('soft');
       if(!director){enter.disabled=false;enter.focus();}
-      report('Motor 4.9 listo. Terraza B inspirada en Brooklyn Bridge Park: puedes entrar en VR o crear la sala.');
+      report('Motor 5.3 listo. Terraza B inspirada en Brooklyn Bridge Park: puedes entrar en VR o crear la sala.');
     }catch(e){
       prepare.disabled=false;prepare.textContent=needsReload?'Recargar y reintentar':'Reintentar preparación';
       $('tecnica').open=true;$('diagInfo').textContent='Error de arranque: '+(e.message||e);
       report('No se pudo preparar el estudio: '+(e.message||e)+'. La entrada VR segura está disponible.',true);
-      console.error('Terraza NY 4.9:',e);
+      console.error('Terraza NY 5.3:',e);
     }finally{loading=false;}
   });
   // Botón principal bloqueado hasta estar preparado: nunca redirige silenciosamente.
@@ -172,7 +172,7 @@ details{border-top:1px solid var(--line);padding:12px 0;margin:2px 0}summary{cur
   $('btnResetCache').onclick=async()=>{
     if(!confirm('¿Recargar la aplicación? Guarda primero las grabaciones.'))return;
     await clearOldWorkers();const u=new URL(location.href);
-    u.searchParams.set('revision','490');u.searchParams.set('reload',Date.now().toString());location.replace(u.href);
+    u.searchParams.set('revision','530');u.searchParams.set('reload',Date.now().toString());location.replace(u.href);
   };
 })();
 </script>

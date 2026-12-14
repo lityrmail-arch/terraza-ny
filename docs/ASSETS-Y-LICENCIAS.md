@@ -48,3 +48,26 @@ No se añadieron recursos gráficos de terceros: los dos servidores de modelos s
 
 ## 4.8
 No se incorporaron nuevos recursos externos. Se reutilizan las imágenes de fachada y emisión existentes en el atlas del río; el oleaje, reflejo del puente y estelas son cálculos originales. Las capturas PNG son exportaciones del fotograma generado por la aplicación, no imágenes de referencia.
+
+## 5.0 · Modelos aportados por el usuario
+Por primera vez se incluyen físicamente los cinco archivos GLB suministrados por el usuario. Procedencia declarada en la conversación previa: Mint (Silver Sedan Car, New York City Building, Glass Office Building) e Innerscene (Relaxed Walk Sam y Maya, personajes basados en MakeHuman). Sus fichas se identificaron como CC0 en la investigación anterior; no se ha podido verificar nuevamente cada texto de licencia ni recuperar metadatos externos por falta de conexión. Se conservan los metadatos glTF de los archivos. Verificar las condiciones concretas antes de una redistribución comercial si hubiera discrepancias.
+- Sedán, Sam y Maya originales: bytes y SHA256 idénticos a las entregas del usuario.
+- Histórico y oficina: geometría y texturas originales, mapas emisivos derivados de su color y posición de UV y ajuste de metalicidad.
+- Sam/Maya LOD: reducción por agrupación de vértices preservando UV, hueso dominante, pesos y clips; texturas de distancia de hasta 1024 píxeles. No son escaneos nuevos.
+- Cuatro variantes de color de la carrocería, a la resolución original del atlas del sedán. Los recursos de calles, puente, barcos, cielo y agua proceden del proyecto anterior. No se han extraído imágenes de Street View ni recursos de Virtual Desktop.
+
+
+## 5.1 · Infraestructura
+- `infraestructura.js`: modelado original de torres, cables, celosías y catamaranes. Referencia arquitectónica: NYC DOT, https://www.nyc.gov/html/dot/html/bridges/brooklyn_bridge.shtml . No se reutilizan sus fotografías.
+- Granito 2K (color, normal, rugosidad), acero pintado del casco 2K y pintura vial 512: materiales sintéticos originales.
+- `asfalto-ciudad-51.webp`: mosaico 2K compuesto con cuatro regiones de la textura original de 1024 × 1024 y variación tonal; no es una nueva fotografía 2K.
+- Los siete GLB y las texturas existentes se conservan. No se han descargado fotografías o modelos externos nuevos.
+
+## 5.2 · Iluminación
+- Se conservan los siete GLB sin modificar sus bytes. Seis WebP de emisión derivadas de sus mapas nocturnos de la 5.1, sin cambiar las UV ni su resolución.
+- Irradiancia calculada analíticamente a 1024 × 1024; madera de la pérgola derivada de `mesa-nogal.jpg` a su tamaño original. La sonda cúbica se genera en el navegador a partir de la escena, no es una nueva fotografía.
+- No se incorporan nuevos modelos, fotografías externas ni contenido de Virtual Desktop o Google Maps.
+
+## 5.3 · Materiales y detalle
+- 12 mapas derivados del paquete procedural `VR_materiales_PBR_preliminares.zip` entregado en el proyecto: hormigón, acero cepillado, madera y cubierta antideslizante (color, normal y ORM). Cuatro mapas de césped y corteza generados con ruido periódico. No se incorporan escaneos ni recursos de Virtual Desktop.
+- Los siete GLB incluidos son idénticos a 5.2; tres coinciden exactamente con los originales aportados y los dos edificios conservan geometría y bloques binarios originales con adaptaciones emisivas previas.
